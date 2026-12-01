@@ -4,6 +4,23 @@ Copy to a private operational folder outside immutable generated artifacts.
 Do not commit completed reports with account details, live IDs or sensitive
 evidence. This is feedback, not gate approval or CLI completion evidence.
 
+## Pilot-report checklist choice
+
+| Field | Value |
+|---|---|
+| Checklist choice: complete or skip the entire pilot-report checklist | Not selected |
+| If skipped: reason and limitations | |
+
+If the presenter chooses **skip**, mark the **Evidence and result** checklist
+as `skipped` as a whole; individual rows need not be filled. Skipped means not
+assessed, not passed, failed or accepted. The rest of this report, including
+usage, friction and handoff, can still be completed as applicable.
+
+This choice applies only to the feedback checklist. It does not skip
+prerequisites, approvals, security checks, operational evidence, graph handoff
+or CLI gate requirements. Record actual outstanding checks and evidence separately;
+do not claim pilot acceptance or gate completion without the required evidence.
+
 ## Identity and scope
 
 | Field | Value |
@@ -67,7 +84,7 @@ If Fabric CU collection was skipped, mark its measurement and cost fields
 
 ## Evidence and result
 
-Use pass, fail, blocked, deferred or not assessed. Include exact private
+When the checklist is selected, use pass, fail, blocked, deferred or not assessed. Include exact private
 evidence references and distinguish tool-executed checks from owner reports.
 Record the private bundle's relative index, SHA-256 manifest and provenance.
 List omitted supporting files and dangling historical references; do not make

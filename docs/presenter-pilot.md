@@ -183,6 +183,8 @@ Open a new Copilot conversation rooted in this checkout and paste:
 > capture them separately with their provenance; if skipped, report Fabric CU
 > usage and cost as unknown, not zero. Continue Copilot credit tracking. Never
 > substitute token counts or premium request multipliers for credits.
+> Ask whether to complete or skip the entire pilot-report feedback checklist;
+> skipping it does not waive prerequisites, approvals, evidence or gates.
 > Do not deploy yet.
 
 Supply a real public website, audience, source descriptions, the approved
@@ -469,7 +471,12 @@ feedback; silently copying a private execution script defeats the trial.
 
 Copy [pilot-report-template.md](pilot-report-template.md) into the private
 operational folder and fill it as work occurs. The report is manual feedback,
-not an automated CLI input.
+not an automated CLI input. Ask the presenter whether to complete or skip its
+entire **Evidence and result** checklist and record the choice. If skipped,
+mark it skipped as a whole rather than filling individual rows; do not treat it
+as passed. This does not skip prerequisites, approvals, operational evidence,
+graph handoff or CLI gate requirements. Keep actual outstanding checks and
+evidence in the handoff even if the feedback checklist is skipped.
 
 Accept the scoped pilot only when a different presenter demonstrates the
 second-industry flow with traceable data/SQL/graph/agent evidence, understood
