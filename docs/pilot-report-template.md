@@ -49,6 +49,7 @@ outside immutable generated artifacts. Missing usage is unknown, not zero.
 | Native pilot-copilot-usage snapshots; completeness status and last accounted time | |
 | AI credits consumed; session total or account delta; capture times | |
 | Account isolation, cycle resets, unrelated usage and reporting delay | |
+| Fabric CU collection choice: collect or skipped; reason/limitations | |
 | Fabric capacity/workspace/item/operation filters and metrics capture time | |
 | Capacity-billed CU-seconds / CU-hours | |
 | Separately billed Spark autoscale CU-seconds / CU-hours | |
@@ -61,6 +62,8 @@ outside immutable generated artifacts. Missing usage is unknown, not zero.
 Do not present tokens, premium requests or internal model billing multipliers
 as AI credits. A consumption allocation estimate is not an invoice, and
 account-wide credit deltas are not exact session usage when other activity overlaps.
+If Fabric CU collection was skipped, mark its measurement and cost fields
+`skipped / unknown`, not zero. Copilot credit tracking remains separate.
 
 ## Evidence and result
 

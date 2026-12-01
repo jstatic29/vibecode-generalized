@@ -31,6 +31,40 @@ def rate(fabric=False):
 
 
 class PilotUsageTests(unittest.TestCase):
+    def test_explicit_skip_is_unknown_and_does_not_change_copilot(self):
+        data = measurements()
+        data["fabric_measurement"] = "skipped"
+        data["fabric"] = []
+        result = summarize(data)
+        self.assertEqual(result["fabric"]["status"], "skipped")
+        self.assertIsNone(result["fabric"]["cu_seconds_by_billing_mode"])
+        self.assertIsNone(result["fabric"]["cu_hours_by_billing_mode"])
+        self.assertIsNone(result["fabric"]["estimated_cost_by_currency"])
+        self.assertEqual(result["copilot"]["reported_credits"], "12.5")
+        self.assertEqual(summarize(dict(data, fabric_measurement="collect"))["fabric"]["status"],
+                         "incomplete")
+
+    def test_skip_rejects_measurements_and_invalid_choice(self):
+        data = measurements()
+        data["fabric_measurement"] = "skipped"
+        with self.assertRaisesRegex(DemoError, "empty fabric array"):
+            summarize(data)
+        for value in (None, "unknown", True):
+            data["fabric_measurement"] = value
+            with self.subTest(value=value), self.assertRaises(DemoError):
+                summarize(data)
+
+    def test_cli_skip_template_creates_explicit_skip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            worksheet = Path(folder) / "usage.json"
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["pilot-usage-template", "--output", str(worksheet),
+                                       "--skip-fabric-cu"]), 0)
+            data = json.loads(worksheet.read_text())
+            self.assertEqual(data["fabric_measurement"], "skipped")
+            self.assertEqual(data["fabric"], [])
+            self.assertEqual(len(data["copilot"]), 1)
+
     def test_multiple_sessions_and_fabric_billing_modes_remain_separate(self):
         data = measurements()
         second = dict(data["copilot"][0], scope_ref="session-2", credits="0.2")

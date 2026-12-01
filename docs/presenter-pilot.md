@@ -39,7 +39,7 @@ Before customer-specific work, verify:
 | Fabric specialists | Current Spark and SQL endpoint guidance, supported generation-2 ontology authoring/graph guidance, and current data-agent API/docs available |
 | Execution tools | SQL Endpoint MCP available; identify the agent runtime route or an operator-run portal route before testing |
 | Fabric access | Presenter signs in with their own approved identity; existing workspace, capacity, required previews and item permissions confirmed |
-| Usage accounting | Identify the Copilot usage source and a capacity owner who can provide pilot-filtered Fabric CU metrics; see usage tracking below |
+| Usage accounting | Identify the Copilot usage source; ask whether to collect Fabric CU metrics. If selected, identify a capacity owner who can provide pilot-filtered measurements; see usage tracking below |
 | Boundaries | No production records, credentials in files, copied reference state, unapproved writes or destructive cleanup |
 
 ### Prerequisite checklist
@@ -179,7 +179,9 @@ Open a new Copilot conversation rooted in this checkout and paste:
 > at unsupported operations. Prepare pilot usage
 > tracking before work. Use pilot-copilot-usage against this session's own
 > native usage state at phase boundaries and handoff, saving private snapshots.
-> Capture Fabric CU measurements separately with their provenance, and never
+> Ask whether to collect Fabric CU measurements or skip them. If selected,
+> capture them separately with their provenance; if skipped, report Fabric CU
+> usage and cost as unknown, not zero. Continue Copilot credit tracking. Never
 > substitute token counts or premium request multipliers for credits.
 > Do not deploy yet.
 
@@ -267,14 +269,28 @@ and operator-supplied Fabric CU-seconds, and optionally values them using
 supplied, sourced rates. It does not retrieve account billing records, read
 another presenter's Copilot history, query the Capacity Metrics model or change
 Fabric resources. No extra dependencies are needed for native local-session
-capture; collecting Fabric measurements needs the capacity owner's help.
+capture; collecting Fabric measurements is optional and needs the capacity owner's
+help. Ask the presenter whether to collect or skip Fabric CU measurements; skipping
+does not skip Copilot credit tracking or capacity availability/budget checks.
+Do not present a Fabric usage or cost total when measurements were skipped.
 
 Before the first pilot question, create a private worksheet outside the immutable
 generated run (this can happen before a run exists):
 
 ```powershell
 python -m demo_accelerator pilot-usage-template --output .demo-runs\presenter-pilot-001-operations\usage-v1.json
+# If the presenter chooses to skip all Fabric CU measurements instead:
+python -m demo_accelerator pilot-usage-template --skip-fabric-cu --output .demo-runs\presenter-pilot-001-operations\usage-skipped-v1.json
 ```
+
+For an existing version-1 worksheet, explicitly set `"fabric_measurement": "skipped"`
+and `"fabric": []` in a new revision to record that choice. Without that field,
+the original collection behavior is unchanged: missing entries or an empty array
+remain `incomplete`, not an intentional skip. `skipped` applies to all Fabric CU
+measurements, including capacity, Spark autoscale and nonbillable usage; it cannot
+be combined with measurement entries. If measurement is later chosen, use a new
+revision with `"fabric_measurement": "collect"` (or omit the field) and the
+appropriate entries and evidence. Never overwrite the earlier worksheet/report.
 
 Record timezone-qualified `window.start` and `window.end` for the whole pilot,
 including research/setup. Fill `coverage_notes` with missing sessions, waits,
@@ -362,7 +378,7 @@ in the private pilot report.
 
 ### Collect Fabric CU consumption
 
-Ask the capacity owner to use the
+Only if the presenter chooses collection, ask the capacity owner to use the
 [Capacity Metrics app compute page](https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app-compute-page)
 and save evidence filtered to the pilot's capacity, workspace, exact items,
 operations and time range. Record the filters and capture timestamp. The compute
@@ -394,7 +410,8 @@ All three accounting commands refuse to overwrite existing files and make no net
 The report preserves measurements/rate provenance, missing usage, unpriced
 entries, credits by attribution and CU-hours by billing mode. `reported` means
 all supplied entries have quantities, **not independently verified complete
-pilot coverage**. Unknown usage stays unknown; measured subtotals are not
+pilot coverage**. `skipped` explicitly means no Fabric CU measurements were
+collected; CU totals and Fabric cost are unknown, not zero. Unknown usage stays unknown; measured subtotals are not
 complete totals.
 
 Keep `rate: null` for usage-only reporting. To calculate an optional estimate,

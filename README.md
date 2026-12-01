@@ -53,7 +53,7 @@ run evidence, not in the portable skill.
 | Raw JSON -> bronze -> silver -> gold notebook | Generated from the proposal; finance reference and second-industry pilot data stages verified within documented limits |
 | Durable notebook deployment/job monitoring | Finance reference and pilot data jobs completed, including async-create recovery; SDK evaluation's durable path remains unverified |
 | Approval gates, artifact integrity and evidence | Implemented |
-| Pilot usage accounting | Read-only native Copilot session credit capture; operator-supplied Fabric CU summaries and optional sourced-rate allocation estimates; no billing-system collection |
+| Pilot usage accounting | Read-only native Copilot session credit capture; optional operator-supplied Fabric CU summaries and sourced-rate allocation estimates; no billing-system collection |
 | Ontology and graph | Dynamic contracts/runbook; one specialist-assisted six-entity finance projection live-verified after native binding repair |
 | Data agent | Finance data-to-IQ walkthrough accepted and IQ gate closed with SQL, ontology, graph and published-agent evidence; retained scope limitations documented in the companion |
 | Rayfin app | Dynamic contracts/runbook; specialist-assisted deployment and live acceptance pending |

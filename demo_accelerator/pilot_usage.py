@@ -7,8 +7,8 @@ from decimal import Decimal, InvalidOperation, localcontext
 from .config import DemoError
 
 
-def template():
-    return {
+def template(skip_fabric_cu=False):
+    result = {
         "version": 1,
         "window": {"start": None, "end": None},
         "coverage_notes": "Record missing sessions, delayed metrics and excluded charges here.",
@@ -29,6 +29,10 @@ def template():
             "rate": None,
         }],
     }
+    if skip_fabric_cu:
+        result["fabric_measurement"] = "skipped"
+        result["fabric"] = []
+    return result
 
 
 def _fields(value, required, label):
@@ -154,9 +158,17 @@ def _summarize(rows, fabric, start):
 
 
 def summarize(data):
-    _fields(data, ["version", "window", "coverage_notes", "copilot", "fabric"], "usage")
+    required = ["version", "window", "coverage_notes", "copilot", "fabric"]
+    if isinstance(data, dict) and "fabric_measurement" in data:
+        required.append("fabric_measurement")
+    _fields(data, required, "usage")
     if type(data["version"]) is not int or data["version"] != 1:
         raise DemoError("Unsupported pilot usage version")
+    choice = data.get("fabric_measurement", "collect")
+    if choice not in ("collect", "skipped"):
+        raise DemoError("fabric_measurement: expected collect or skipped")
+    if choice == "skipped" and data["fabric"] != []:
+        raise DemoError("Skipped Fabric CU measurement requires an empty fabric array")
     _fields(data["window"], ["start", "end"], "window")
     start = _time(data["window"]["start"], "window.start")
     end = _time(data["window"]["end"], "window.end")
@@ -167,6 +179,8 @@ def summarize(data):
         context.prec = 80
         copilot = _summarize(data["copilot"], False, start)
         fabric = _summarize(data["fabric"], True, start)
+        if choice == "skipped":
+            fabric["status"] = "skipped"
     return {
         "version": 1,
         "window": data["window"],
@@ -177,6 +191,7 @@ def summarize(data):
         "fabric": fabric,
         "limitations": [
             "Reported coverage only; missing entries are not zero and completeness is not verified.",
+            "Skipped Fabric CU measurements are unknown, not zero; Fabric consumption and cost are not estimated.",
             "Do not overlap account deltas with session totals or Fabric exports with their detail rows.",
             "Credits, tokens, premium requests and internal model billing multipliers are different units.",
             "Capacity consumption valued at a CU-hour rate is an allocation estimate, not an invoice.",

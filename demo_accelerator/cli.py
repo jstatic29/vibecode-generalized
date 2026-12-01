@@ -32,6 +32,9 @@ def parser():
     usage_template = commands.add_parser(
         "pilot-usage-template", help="Write a private usage worksheet; no network calls")
     usage_template.add_argument("--output", required=True, type=Path)
+    usage_template.add_argument(
+        "--skip-fabric-cu", action="store_true",
+        help="Explicitly skip Fabric CU measurements; Copilot credits remain separate")
     usage_report = commands.add_parser(
         "pilot-usage-report", help="Summarize operator-supplied credits and CU usage; no network calls")
     usage_report.add_argument("usage", type=Path)
@@ -91,7 +94,8 @@ def execute(args):
             else:
                 result = read_session(args.session_dir)
         else:
-            result = (template() if args.command == "pilot-usage-template" else
+            result = (template(skip_fabric_cu=args.skip_fabric_cu)
+                      if args.command == "pilot-usage-template" else
                       summarize(json.loads(args.usage.read_text(encoding="utf-8-sig"), parse_float=str)))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as stream:
