@@ -1,6 +1,6 @@
 # Second-industry pilot findings
 
-Assessment of the Weston environmental/infrastructure services pilot,
+Assessment of an environmental/infrastructure services pilot,
 2026-11-11. Website/audience context informed an illustrative proposal-evidence
 scenario, not claims about the company's actual systems or business problems.
 This sanitized summary contains no resource IDs or private execution scripts.

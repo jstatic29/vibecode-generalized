@@ -1,6 +1,6 @@
 # Sanitized native ontology binding example
 
-These are **non-deployable sanitized excerpts** from the 2026-11-11 Weston
+These are **non-deployable sanitized excerpts** from a 2026-11-11 second-industry
 synthetic pilot, not a validated universal recipe. Values identifying the source,
 schema and lineage are replaced with placeholders. A subsequently supplied
 private archive includes the original create body and the submitted update body,
@@ -163,8 +163,8 @@ using the [graph query handoff](graph-query-handoff.md).
 
 ## Provenance
 
-The later private `.pilot-evidence/weston-proposal-briefing` archive contains
-the completed report, graph revision, original create and submitted update
+The later private pilot evidence archive contains the completed report, graph
+revision, original create and submitted update
 bodies, their decoded definitions, readback and manifest. Canonical JSON hashes
 of both request bodies matched the recorded intent hashes, not necessarily
 the exact HTTP wire bytes; all 30 submitted

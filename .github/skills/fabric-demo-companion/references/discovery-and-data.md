@@ -128,7 +128,7 @@ disclosure boundaries. Spark results do not prove SQL synchronization, SQL secur
 or agent access; retain destination SQL acceptance checks. Warehouse-source live
 validation remains separate from Lakehouse-source evidence.
 
-**Operator-accepted route closure (2026-11-10):** the WWI Lakehouse-source and
+**Operator-accepted route closure (2026-11-10):** the Lakehouse-source and
 Warehouse-source shortcut walkthroughs are complete for their accepted SQL-only
 scope. Both destinations are dedicated demo Lakehouses; this is not a shortcut
 destination in a Warehouse. Setup, inventory, accepted assessment and SQL-only

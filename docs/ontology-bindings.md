@@ -24,7 +24,7 @@ Stop on unresolved mappings or unsupported sources.
 
 ## Second-industry pilot observation, 2026-11-11
 
-An approved Weston pilot update preserved/restored eight native partition
+An approved second-industry pilot update preserved/restored eight native partition
 annotations on all eight backing tables. Definition readback confirmed their
 presence and expected source identities without unexpected entity/relationship
 changes. The operator reported eligibility and correct properties without

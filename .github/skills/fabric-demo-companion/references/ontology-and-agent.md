@@ -134,7 +134,7 @@ single root cause or universal runtime dependency was established. Recheck
 current product behavior without silently dropping the selected checkpoints.
 
 **Owner attestation (2026-11-09):** the operator also reported that the
-newline/empty-comment re-save resolved the WWI draft examples' validation errors,
+newline/empty-comment re-save resolved the existing-data draft examples' validation errors,
 after explicit parent-table selection was repaired. This corroborates the
 workaround in a second scenario; it does not establish a root cause, universal
 requirement, runtime-answer correctness or publication acceptance.
