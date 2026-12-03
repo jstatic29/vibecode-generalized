@@ -50,8 +50,13 @@ Review the current definition format before proposing another update.
 
 This differs from earlier finance writes that lost native metadata. It is not
 proof that the eight annotations alone fix every source or that an untouched
-copy will work. The pilot explicitly skipped graph execution, so its successful
-binding observation does **not** establish graph-runtime acceptance.
+copy will work. The initial pilot snapshot skipped graph execution; later bounded
+graph scans and one two-edge traversal passed against saved SQL baselines. They
+do not establish full graph-runtime acceptance.
+
+For the decoded, sanitized expression and partition structure, see the
+[pilot binding example](ontology-binding-example.md). It distinguishes the
+submitted endpoint-GUID expression from the normalized post-update readback.
 
 After separate materialization approval, follow the
 [graph query handoff](graph-query-handoff.md) to verify actual graph keys,

@@ -48,9 +48,11 @@ verify every property and every entity; do not assume that behavior universally.
 Do not reselect already-correct properties merely to satisfy the checklist.
 The second-industry pilot retained eight partition annotations; machine readback
 matched the expected identities and the operator reported correct bindings
-without reselection. Graph execution was skipped there, not accepted.
+without reselection. Later bounded graph counts and one traversal matched saved
+SQL baselines, but full graph acceptance remains unverified.
 See [native binding observations](../../../../docs/ontology-bindings.md) for
-the annotation recipe and its limits. Confirm graph eligibility. Later approved
+the annotation recipe and its limits, and the linked sanitized submitted/readback example
+for the observed expression and partition structure. Confirm graph eligibility. Later approved
 definition writes can remove repairs, so repeat inspection after each final
 write. Do not use Ontology Agent to bypass it.
 

@@ -29,8 +29,11 @@ Fabric CU consumption and active-work timing were not measured.
 
 ## What remains unaccepted
 
-Presenter independence was not assessed. The operator explicitly skipped graph
-execution; no pilot graph parity/traversal acceptance exists. Post-attachment
+Presenter independence was not assessed. The initial snapshot skipped graph
+execution; a later approved check matched 72 nodes and 207 edges and one directed
+two-edge traversal against saved SQL baselines across 12 groups. No fresh SQL
+was run, distinct evidence was checked within groups only, and complete graph
+property/key/path acceptance remains unverified. Post-attachment
 dimensional, ratio, refusal and repeated coverage, independent viewer access,
 full final table/column/exclusion acceptance and durable SDK evaluation remain
 unverified. The IQ and rehearsal gates remain
@@ -62,5 +65,5 @@ of integrating these learnings.
   into a new customer's run.
 
 This is useful second-industry learning, not an independent end-to-end presenter
-benchmark. A fresh presenter/conversation with bounded approved graph and
+benchmark. A fresh presenter/conversation with the remaining approved graph and
 post-ontology checks is still required by the [pilot guide](presenter-pilot.md).
