@@ -43,11 +43,20 @@ interactive notebook succeeded for two scalar questions. That does not prove
 durable execution compatibility, and does not establish that inline `%pip`
 caused the failure.
 
-For a future approved run, review a pinned Fabric Environment and its published
-dependency snapshot, bind it to the notebook/job through supported guidance,
-and record SDK/runtime/environment versions. Verify job-identity access and
-actual SDK concurrency (at most two asks). Do not use an unpinned inline upgrade
-as evidence of a repeatable durable setup. This setup remains unverified.
+For notebook-based SDK evaluation, use a reviewed, published Fabric Environment
+with a pinned SDK and dependency snapshot. Bind that environment to the notebook
+using current supported guidance, verify the binding and job-identity access,
+and record SDK, runtime and environment versions. Verify actual SDK concurrency
+(at most two asks). Do not rely on an inline package installation as the
+dependency setup.
+
+In a later manufacturing pilot, one durable notebook job with a pinned inline
+`%pip install` failed with a generic statement error. A separately submitted job
+completed after a published Fabric Environment with the same pinned SDK was
+bound through notebook environment metadata and the `%pip` cell removed. This
+is one observed success; the failed job's root cause is unknown, and the result
+does not prove `%pip` caused it or guarantee future compatibility. Each new job
+requires its own applicable approval and outcome checks.
 
 Save notebook/job/evaluation IDs, timestamped status and execution mode. Record
 the identity that owns any interactive session and who will verify its shutdown.

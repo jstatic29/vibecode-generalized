@@ -218,6 +218,12 @@ The operator manually creates individual **OneLake table shortcuts** to selected
 existing tables in that destination, then Copilot assesses only approved metadata
 and bounded aggregates. It never generates synthetic substitutes or writes to sources.
 
+**Pilot feedback, not yet implemented:** allow an approved existing lakehouse as
+the shortcut destination with a warning instead of requiring a new one. Any future
+route must preserve explicit approvals, verified effective source-read-only access
+for all execution identities, bounded assessment, and write/disclosure restrictions.
+The current setup and approval gates still require a new destination.
+
 **Shortcuts alone do not ensure read-only access.** Source owners must verify
 effective read-only permissions for every execution identity, including delegated
 SQL/Direct Lake item owners. Writes through a shortcut can affect its target.

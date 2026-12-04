@@ -82,8 +82,9 @@ Do not substitute agent answers or copy the reference builder's private scripts/
 
 Optional SDK evaluation writes two result tables and needs its own approval.
 Follow [evaluation safeguards](../../../../docs/data-agent-evaluation.md):
-verify the SDK version and actual destination (`eval_result` in the pilot), guard
-both summary and `_steps` collisions, and preserve job/session ownership.
+use a published Fabric Environment with a pinned SDK for notebook evaluation,
+verify the actual destination (`eval_result` in the pilot), guard both summary
+and `_steps` collisions, and preserve job/session ownership.
 Interactive success does not prove durable compatibility or graph traversal.
 
 ## Agent analytical scope

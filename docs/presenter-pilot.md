@@ -238,7 +238,8 @@ Read the [second-industry pilot findings](second-industry-pilot.md) before
 repeating the exercise. [Native binding inspection](ontology-bindings.md) remains
 mandatory after final writes; source-column repair is conditional on unresolved
 mappings. Optional [SDK evaluation](data-agent-evaluation.md) needs actual-namespace
-collision checks, approved result-table writes and a reviewed dependency path;
+collision checks, approved result-table writes and a published Fabric Environment
+with a pinned SDK for notebook execution;
 interactive success is not a durable-job benchmark.
 
 Use the CLI's actual gate requirements:
