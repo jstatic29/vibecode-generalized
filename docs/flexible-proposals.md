@@ -19,7 +19,8 @@ This sequence is the default **synthetic** branch. Version-2 briefs can instead
 select `data_mode: "existing-lakehouse"`; see
 [Existing-data option](../README.md#existing-data-option) and the companion
 [discovery/data reference](../.github/skills/fabric-demo-companion/references/discovery-and-data.md).
-The alternative creates a dedicated lakehouse, stops for manual individual table
+The alternative creates a dedicated lakehouse (or, with a warning, reuses an approved
+existing one), stops for manual individual table
 shortcuts and effective source-read-only permission verification, then assesses
 only approved metadata/aggregates. It does not reinterpret existing tables as
 generator recipes, generate synthetic facts or label real data synthetic.

@@ -310,6 +310,34 @@ class ExistingRunTests(unittest.TestCase):
             self.setup_lakehouse()
         self.assertEqual(self.client.posts, [])
 
+    def test_opt_in_reuses_existing_lakehouse_with_warning_and_no_create(self):
+        config = intake()
+        config["existing_data"]["use_existing_lakehouse"] = True
+        root = Path(self.temporary.name) / "reuse"
+        root.mkdir()
+        generate(config, root)
+        initialize(root, config)
+        self.client.items = [{"id": LAKEHOUSE, "type": "Lakehouse",
+                              "displayName": config["deployment"]["lakehouse_name"]}]
+        approve(root, "lakehouse-setup", "Approved reuse of existing lakehouse")
+        result = setup_lakehouse(root, 0, self.client)
+        self.assertEqual(result["lakehouse_id"], LAKEHOUSE)
+        self.assertIn("existing lakehouse", result["warning"])
+        self.assertEqual(self.client.posts, [])
+        self.assertIn("EXISTING lakehouse", (root / "OPERATOR.md").read_text(encoding="utf-8"))
+
+    def test_opt_in_reuse_never_creates_a_missing_lakehouse(self):
+        config = intake()
+        config["existing_data"]["use_existing_lakehouse"] = True
+        root = Path(self.temporary.name) / "missing"
+        root.mkdir()
+        generate(config, root)
+        initialize(root, config)
+        approve(root, "lakehouse-setup", "Approved reuse of existing lakehouse")
+        with self.assertRaisesRegex(DemoError, "never creates"):
+            setup_lakehouse(root, 0, self.client)
+        self.assertEqual(self.client.posts, [])
+
     def test_ambiguous_create_never_reposts(self):
         self.client.lose_create = True
         with self.assertRaisesRegex(DemoError, "outcome"):

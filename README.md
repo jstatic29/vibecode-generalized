@@ -213,16 +213,19 @@ python -m demo_accelerator init --scenario healthcare-access --output legacy-int
 ### Existing-data option
 
 Synthetic remains the default; old intake/run hashes are unchanged. Existing mode
-uses a **new accelerator-created demo lakehouse** in an approved existing workspace.
-The operator manually creates individual **OneLake table shortcuts** to selected
-existing tables in that destination, then Copilot assesses only approved metadata
-and bounded aggregates. It never generates synthetic substitutes or writes to sources.
+by default uses a **new accelerator-created demo lakehouse** in an approved existing
+workspace. Set `existing_data.use_existing_lakehouse: true` to reuse an approved
+existing lakehouse instead: `setup-lakehouse` then never creates it, fails if it is
+missing or ambiguous, returns a warning, and inventories only the approved schema's
+shortcuts. The operator manually creates individual **OneLake table shortcuts** to
+selected existing tables in the destination, then Copilot assesses only approved
+metadata and bounded aggregates. It never generates synthetic substitutes or writes to sources.
 
-**Pilot feedback, not yet implemented:** allow an approved existing lakehouse as
-the shortcut destination with a warning instead of requiring a new one. Any future
-route must preserve explicit approvals, verified effective source-read-only access
-for all execution identities, bounded assessment, and write/disclosure restrictions.
-The current setup and approval gates still require a new destination.
+**Existing-lakehouse warning:** other tables, shortcuts and permissions in a reused
+lakehouse are outside this run and not assessed. Confirm it is schema-enabled, add
+shortcuts only under the approved schema, and never write, alter or delete existing
+objects. Approvals, effective source-read-only verification for every execution
+identity, bounded assessment and disclosure limits all still apply.
 
 **Shortcuts alone do not ensure read-only access.** Source owners must verify
 effective read-only permissions for every execution identity, including delegated
@@ -431,7 +434,8 @@ Lakehouse creation and shortcut inventory are CLI adapters; assessment and downs
 authoring remain specialist-assisted. This path has local/mocked coverage, **not a
 live existing-data reference run**. Resume `setup-lakehouse` after a timeout; it
 retains create intent/operation/identity and never blindly resubmits an ambiguous create.
-An existing lakehouse without this run's creation intent is rejected.
+An existing lakehouse without this run's creation intent is rejected unless the
+intake sets `existing_data.use_existing_lakehouse` (reuse with warning).
 
 To include Planning:
 

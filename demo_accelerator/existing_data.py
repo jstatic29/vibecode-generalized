@@ -21,7 +21,9 @@ def validate_existing(config):
         value = config["scope"].get(key)
         if type(value) is not int or not 1 <= value <= upper:
             raise DemoError(f"scope.{key} must be an integer from 1 to {upper}")
-    _keys(config.get("existing_data"), ["tables"], "existing_data")
+    _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse"], "existing_data")
+    if type(config["existing_data"].get("use_existing_lakehouse", False)) is not bool:
+        raise DemoError("existing_data.use_existing_lakehouse must be true or false")
     tables = config["existing_data"].get("tables")
     if not isinstance(tables, list):
         raise DemoError("existing_data.tables must be a list of approved shortcut aliases and purposes")
@@ -124,17 +126,30 @@ def generate(config, root, write_json):
             "expected_answers": "Not fabricated; capture timestamped live aggregates after approval"}
 
 
+def destination_phrase(config):
+    return "EXISTING lakehouse (warning applies)" if uses_existing_lakehouse(config) else "NEW lakehouse"
+
+
+def destination_behavior(config):
+    if uses_existing_lakehouse(config):
+        return ("It reuses the named lakehouse without creating it, so review the warning: "
+                "unrelated objects are out of scope and must not be changed. Only the approved "
+                "schema's shortcuts are inventoried.")
+    return ("It creates only a schema-enabled lakehouse; an existing lakehouse without this run's "
+            "creation intent is rejected unless the intake sets existing_data.use_existing_lakehouse.")
+
+
 def operator_guide(config):
     tables = "\n".join(f"- {t['name']}: {t['purpose']}" for t in config["existing_data"]["tables"])
     return f"""# Existing-lakehouse demo run
 
 ## 1. Dedicated destination approval
 Read source-contract.json. Approve lakehouse-setup for workspace
-{config['deployment']['workspace_name']}, NEW lakehouse {config['deployment']['lakehouse_name']}.
-Run setup-lakehouse. It creates only a schema-enabled lakehouse, persists IDs and
+{config['deployment']['workspace_name']}, {destination_phrase(config)} {config['deployment']['lakehouse_name']}.
+Run setup-lakehouse. {destination_behavior(config)} It persists IDs and
 stops for manual shortcuts. No notebook, source copy, synthetic data or profiling.
-Existing lakehouses without this run's creation intent are rejected. Timeout is
-not cancellation: resume the same command/operation, never recreate or clear state.
+Timeout is not cancellation: resume the same command/operation, never recreate or
+clear state.
 
 ## 2. Manual shortcuts and permission stop gate
 In the CREATED demo lakehouse, create schema {config['deployment']['schema']} if
@@ -327,17 +342,54 @@ def setup_lakehouse(root, timeout=1800, client=None):
         raise DemoError("Workspace identity changed; refusing a new destination")
     resources["workspace_id"] = wid
     save(Path(root) / "state.json", state)
-    lakehouse = ensure_item(
-        client, root, state, wid, "Lakehouse", config["deployment"]["lakehouse_name"],
-        {"creationPayload": {"enableSchemas": True}}, timeout, require_new=True,
-    )
+    reuse = uses_existing_lakehouse(config)
+    if reuse:
+        lakehouse = resolve_existing_lakehouse(client, wid, config["deployment"]["lakehouse_name"], resources)
+        save(Path(root) / "state.json", state)
+    else:
+        lakehouse = ensure_item(
+            client, root, state, wid, "Lakehouse", config["deployment"]["lakehouse_name"],
+            {"creationPayload": {"enableSchemas": True}}, timeout, require_new=True,
+        )
     if not done:
         state["gates"]["lakehouse-setup"].update(
-            status="complete", completed_at=now(), verification="created-lakehouse-identity-readback")
-        audit(root, state, "complete-lakehouse-setup", "lakehouse-setup", lakehouse_id=lakehouse)
-    return {"status": "awaiting-manual-shortcuts", "workspace_id": wid, "lakehouse_id": lakehouse,
-            "next": "Operator creates individual table shortcuts, verifies source read-only permissions, "
-                    "then approves shortcuts and runs inspect-shortcuts; no data was assessed"}
+            status="complete", completed_at=now(),
+            verification=("existing-lakehouse-identity-readback" if reuse
+                          else "created-lakehouse-identity-readback"))
+        audit(root, state, "complete-lakehouse-setup", "lakehouse-setup", lakehouse_id=lakehouse,
+              reused_existing=reuse)
+    result = {"status": "awaiting-manual-shortcuts", "workspace_id": wid, "lakehouse_id": lakehouse,
+              "next": "Operator creates individual table shortcuts, verifies source read-only permissions, "
+                      "then approves shortcuts and runs inspect-shortcuts; no data was assessed"}
+    if reuse:
+        result["warning"] = REUSE_WARNING
+    return result
+
+
+REUSE_WARNING = (
+    "An existing lakehouse is being reused. Its other tables, shortcuts and permissions are outside "
+    "this run and are not assessed. Confirm it is schema-enabled and that this demo may add shortcuts "
+    "under the approved schema. Do not write, alter or delete existing objects; unrelated items are "
+    "ignored, and approved assessment, source-read-only and disclosure limits still apply.")
+
+
+def uses_existing_lakehouse(config):
+    return bool(config.get("existing_data", {}).get("use_existing_lakehouse", False))
+
+
+def resolve_existing_lakehouse(client, workspace_id, name, resources):
+    items = [row for row in client.listing(f"/v1/workspaces/{workspace_id}/items")
+             if row.get("type") == "Lakehouse" and row.get("displayName") == name]
+    if not items:
+        raise DemoError("Approved existing lakehouse not found; this mode never creates one. "
+                        "Correct deployment.lakehouse_name or use a new run without use_existing_lakehouse")
+    if len(items) > 1:
+        raise DemoError("Multiple lakehouses have the approved name; resolve duplicates explicitly")
+    saved = resources.get("lakehouse_id")
+    if saved and saved != items[0]["id"]:
+        raise DemoError("Lakehouse identity changed since approval; investigate before continuing")
+    resources["lakehouse_id"] = items[0]["id"]
+    return items[0]["id"]
 
 
 def shortcut_bindings(config, resources, rows):
@@ -346,6 +398,10 @@ def shortcut_bindings(config, resources, rows):
     schema = config["deployment"]["schema"]
     names = {t["name"] for t in config["existing_data"]["tables"]}
     bindings = []
+    if uses_existing_lakehouse(config):
+        # An existing lakehouse may hold unrelated shortcuts; only the approved schema is in scope.
+        rows = [row for row in rows if not isinstance(row, dict)
+                or row.get("path") in (f"Tables/{schema}", f"/Tables/{schema}")]
     for row in rows:
         if (not isinstance(row, dict) or row.get("path") not in
                 (f"Tables/{schema}", f"/Tables/{schema}")

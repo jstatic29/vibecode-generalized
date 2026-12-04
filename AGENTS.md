@@ -17,7 +17,9 @@ approval or provide additional deployment adapters.
   about actual customer systems or problems. Research public pages, cite sources
   and ask the operator to approve assumptions. Do not ingest customer records.
   Existing-data mode permits approved metadata and aggregate assessment only,
-  through manual shortcuts in a new accelerator-created demo lakehouse.
+  through manual shortcuts in a new accelerator-created demo lakehouse by default,
+  or an approved existing lakehouse (`existing_data.use_existing_lakehouse`) with a
+  prominent warning; never create, alter or delete objects outside the approved schema.
 - Default to version-2 customer briefs with no selected industry or schema.
   Follow docs/flexible-proposals.md: research website, audience and described sources,
   suggest 2-3 use cases and recommend a synthetic model for user selection/approval.

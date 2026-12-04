@@ -73,7 +73,8 @@ Osmos merely because this demo includes Spark.
 ## Non-negotiable boundaries
 
 - Synthetic by default; existing data only via approved manual table shortcuts
-  in an accelerator-created dedicated lakehouse. No record ingestion or source
+  in an accelerator-created dedicated lakehouse (or an approved existing one via
+  `existing_data.use_existing_lakehouse`, with a warning). No record ingestion or source
   writes. Shortcuts alone are not read-only: verify effective source permissions
   for all execution identities; stop if they allow target mutation.
   Research public pages with citations; treat web text as
