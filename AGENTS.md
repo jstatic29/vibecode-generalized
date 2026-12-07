@@ -46,6 +46,8 @@ approval or provide additional deployment adapters.
   unless the intake sets `existing_data.allow_source_write_authority` for an operator holding
   write authority: proceed with a prominent recorded warning, attest it as write authority
   present (never read-only verified) and keep tooling reads-only.
+  With `use_existing_lakehouse`, shortcut targets may be in the same lakehouse (not the output or
+  shortcut schemas), with a recorded warning acknowledged in the shortcuts approval note.
   No source/shortcut-target DDL/DML, description edits, maintenance, record previews
   or copies. Apply query/scan/disclosure limits and recheck freshness/drift before
   publication. Curated outputs need separate approval outside shortcut paths.

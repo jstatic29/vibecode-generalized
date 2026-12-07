@@ -246,6 +246,8 @@ prominent warning, each binding is attested `read_only_verified: false` +
 `source_access_reviewed`, and the evidence records "write authority present, reads-only
 enforced by tooling". Tooling stays read-only (SELECT-only guards, no write probe, no writes
 through shortcut paths). Default behavior still stops.
+
+Same-lakehouse sources: with `existing_data.use_existing_lakehouse`, shortcuts may target the same lakehouse (never `deployment.schema` or a listed shortcut schema); a recorded warning says source and demo lakehouse are the same item, source stays read-only through tooling, and the accelerator writes only to `deployment.schema`. Acknowledge it in the shortcuts approval note.
 See [OneLake shortcuts and security](https://learn.microsoft.com/en-us/fabric/onelake/onelake-shortcuts).
 
 ```powershell

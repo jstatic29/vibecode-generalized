@@ -176,6 +176,10 @@ def operator_guide(config):
         "read_only_verified false + write_authority_present true (never as read-only verified), "
         "and accept responsibility; the tooling still performs reads only"
         if allows_write_authority(config) else "")
+    same_lakehouse_note = (
+        "Shortcuts may target this same lakehouse (existing-lakehouse reuse), never the output schema "
+        "or your own shortcut schemas. If so: " + SAME_LAKEHOUSE_WARNING + " Acknowledge this in the "
+        "shortcuts approval note.\n" if uses_existing_lakehouse(config) else "")
     return f"""# Existing-lakehouse demo run
 
 ## 1. Dedicated destination approval
@@ -202,7 +206,7 @@ Workspace roles or source write grants must not allow target mutation.
 If read-only access cannot be established, STOP{write_authority_clause}. Never test this by
 attempting a write. Do not edit descriptions, optimize/vacuum, merge, delete or otherwise
 write through shortcuts. No automated ACL changes or shortcut creation.
-Approve/complete shortcuts with actual source-target mapping, destination IDs,
+{same_lakehouse_note}Approve/complete shortcuts with actual source-target mapping, destination IDs,
 SQL visibility and source permission references. Approve shortcuts, run
 inspect-shortcuts, and copy its inventory_sha256 and each actual target into the
 shortcuts evidence template. Inventory is machine evidence of paths only, not ACL
@@ -417,10 +421,18 @@ REUSE_WARNING = (
     "ignored, and approved assessment, source-read-only and disclosure limits still apply.")
 
 
+SAME_LAKEHOUSE_WARNING = (
+    "Source tables and demo lakehouse are the same item; source data remains read-only through "
+    "tooling, and the accelerator writes only to deployment.schema.")
+
 WRITE_AUTHORITY_WARNING = (
     "WARNING: the operator holds write authority on source/shortcut targets and has accepted "
     "responsibility. Effective read-only access is NOT verified. This run performs reads only, "
     "enforced by tooling (SELECT-only guards, no write probe, no writes through shortcut paths).")
+
+
+def same_lakehouse(bindings, wid, lid):
+    return any(b["target"]["workspaceId"] == wid and b["target"]["itemId"] == lid for b in bindings)
 
 
 def allows_write_authority(config):
@@ -488,7 +500,12 @@ def shortcut_bindings(config, resources, rows):
             raise DemoError("Shortcut needs a valid OneLake source identity and an individual "
                             "table or schema path") from exc
         if target["workspaceId"] == wid and target["itemId"] == lid:
-            raise DemoError("Shortcut cannot target this demo lakehouse itself")
+            if not uses_existing_lakehouse(config):
+                raise DemoError("Shortcut cannot target this demo lakehouse itself "
+                                "(allowed only with existing_data.use_existing_lakehouse)")
+            own = {config["deployment"]["schema"], *config["existing_data"].get("schema_shortcuts", [])}
+            if parts[1] in own:
+                raise DemoError("Shortcut cannot target the demo output schema or its own shortcut schemas")
         # Persist only noncredential source identity, never arbitrary connector properties.
         identity = {key: target[key] for key in ("workspaceId", "itemId")}
         if schema_level:
@@ -522,6 +539,8 @@ def inspect_shortcuts(root, client=None):
                 "destination": {"workspace_id": wid, "lakehouse_id": lid},
                 "bindings": bindings,
                 "permissions_verified": False, "sql_visibility_verified": False}
+    if same_lakehouse(bindings, wid, lid):
+        evidence["warning"] = SAME_LAKEHOUSE_WARNING
     relative = f"evidence/shortcut-inventory-{uuid.uuid4().hex}.json"
     path = Path(root) / relative
     path.parent.mkdir(exist_ok=True)
@@ -531,6 +550,8 @@ def inspect_shortcuts(root, client=None):
     audit(root, state, "inspect-shortcuts", "shortcuts", evidence=relative)
     result = {**evidence, "inventory_sha256": resources["shortcut_inventory"]["sha256"],
               "next": "Review targets and effective permissions, then complete shortcuts with owner evidence"}
-    if allows_write_authority(config):
-        result["warning"] = WRITE_AUTHORITY_WARNING
+    warnings = [w for w, on in ((WRITE_AUTHORITY_WARNING, allows_write_authority(config)),
+                                (SAME_LAKEHOUSE_WARNING, same_lakehouse(bindings, wid, lid))) if on]
+    if warnings:
+        result["warning"] = " ".join(warnings)
     return result

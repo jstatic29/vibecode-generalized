@@ -370,6 +370,24 @@ class ExistingRunTests(unittest.TestCase):
         with self.assertRaises(DemoError):
             shortcut_bindings(config, resources, [row, unrelated])
 
+    def test_same_lakehouse_target_needs_reuse_and_avoids_own_schemas(self):
+        from demo_accelerator.existing_data import shortcut_bindings, same_lakehouse
+        config = intake()
+        resources = {"workspace_id": WORKSPACE, "lakehouse_id": LAKEHOUSE}
+
+        def row(path):
+            return {"path": f"Tables/{config['deployment']['schema']}", "name": "orders",
+                    "target": {"type": "OneLake", "oneLake": {
+                        "workspaceId": WORKSPACE, "itemId": LAKEHOUSE, "path": path}}}
+        with self.assertRaisesRegex(DemoError, "itself"):
+            shortcut_bindings(config, resources, [row("Tables/Src/orders")])
+        config["existing_data"]["use_existing_lakehouse"] = True
+        bindings = shortcut_bindings(config, resources, [row("Tables/Src/orders")])
+        self.assertTrue(same_lakehouse(bindings, WORKSPACE, LAKEHOUSE))
+        with self.assertRaisesRegex(DemoError, "output schema"):
+            shortcut_bindings(config, resources,
+                              [row(f"Tables/{config['deployment']['schema']}/orders")])
+
     def test_schema_shortcut_validation_and_metadata_sql(self):
         config = intake()
         config["existing_data"]["schema_shortcuts"] = ["FactSc"]
