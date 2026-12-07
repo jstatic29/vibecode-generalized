@@ -111,11 +111,20 @@ class ExistingContractTests(unittest.TestCase):
             (config if section is None else config[section])[key] = value
             with self.assertRaises(DemoError):
                 validate(config)
-        for name in ("dbo.orders", "Orders", "../orders", "a]; DROP TABLE x", ""):
+        for name in ("../orders", "a/b", " orders", "orders\n", ""):
             config = intake()
             config["existing_data"]["tables"][0]["name"] = name
             with self.assertRaises(DemoError):
                 validate(config)
+        for name in ("Stock Item", "Orders", "O'Brien"):
+            config = intake()
+            config["existing_data"]["tables"][0]["name"] = name
+            validate(config)
+        config = intake()
+        config["existing_data"]["tables"][0]["name"] = "O'Brien"
+        with tempfile.TemporaryDirectory() as temporary:
+            generate(config, Path(temporary))
+            self.assertIn("'O''Brien'", (Path(temporary) / "assessment-metadata.sql").read_text())
         config = intake()
         config["existing_data"]["tables"] *= 2
         with self.assertRaisesRegex(DemoError, "Duplicate"):

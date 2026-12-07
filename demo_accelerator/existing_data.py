@@ -10,8 +10,16 @@ from pathlib import Path
 from .config import DemoError, _keys, _text, validate_common
 
 
+def source_table_name(value):
+    """Existing tables keep their original names (spaces, capitals); SQL always quotes them."""
+    if (not isinstance(value, str) or not value or len(value) > 128 or value != value.strip()
+            or any(ord(ch) < 32 or ch in "/\\" for ch in value) or value in {".", ".."}):
+        raise DemoError("shortcut table.name must be the original table name: 1-128 characters, "
+                        "no control characters, slashes or surrounding spaces")
+    return value
+
+
 def validate_existing(config):
-    from .blueprint import identifier
 
     _keys(config.get("scope"), ["max_query_seconds", "max_result_rows",
                                "baseline_max_age_hours"], "scope")
@@ -30,7 +38,7 @@ def validate_existing(config):
     seen = set()
     for table in tables:
         _keys(table, ["name", "purpose"], "shortcut table")
-        name = identifier(table.get("name"), "shortcut table.name")
+        name = source_table_name(table.get("name"))
         if name in seen:
             raise DemoError(f"Duplicate shortcut alias: {name}")
         seen.add(name)
@@ -87,7 +95,7 @@ def generate(config, root, write_json):
         "status": "needs-shortcuts-and-assessment; no inferred keys, relationships or metric baselines",
     })
     schema = config["deployment"]["schema"]
-    names = ", ".join("'" + t["name"] + "'" for t in config["existing_data"]["tables"])
+    names = ", ".join("'" + t["name"].replace("'", "''") + "'" for t in config["existing_data"]["tables"])
     sql = (
         "-- Review and execute only after shortcuts completion and data-readiness approval.\n"
         "-- Metadata only, scoped to approved aliases. Apply timeout/result limits from source-contract.json.\n"

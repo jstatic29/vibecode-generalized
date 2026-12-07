@@ -227,6 +227,11 @@ shortcuts only under the approved schema, and never write, alter or delete exist
 objects. Approvals, effective source-read-only verification for every execution
 identity, bounded assessment and disclosure limits all still apply.
 
+**Table names:** existing-data aliases keep the original source names (spaces and
+capitals allowed, e.g. `Stock Item`); SQL always quotes them. **Known gap:** only
+individual table shortcuts under one approved schema are supported. Schema-level
+shortcuts (e.g. separate fact and dimension schemas) need a design with per-table
+verification and are not yet implemented.
 **Shortcuts alone do not ensure read-only access.** Source owners must verify
 effective read-only permissions for every execution identity, including delegated
 SQL/Direct Lake item owners. Writes through a shortcut can affect its target.
