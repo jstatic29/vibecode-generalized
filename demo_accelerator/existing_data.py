@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import DemoError, _keys, _text, validate_common
+from .config import DemoError, _keys, _text, table_schema, validate_common
 
 
 def source_table_name(value):
@@ -29,20 +29,33 @@ def validate_existing(config):
         value = config["scope"].get(key)
         if type(value) is not int or not 1 <= value <= upper:
             raise DemoError(f"scope.{key} must be an integer from 1 to {upper}")
-    _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse"], "existing_data")
+    _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse", "schema_shortcuts"],
+          "existing_data")
     if type(config["existing_data"].get("use_existing_lakehouse", False)) is not bool:
         raise DemoError("existing_data.use_existing_lakehouse must be true or false")
     tables = config["existing_data"].get("tables")
     if not isinstance(tables, list):
         raise DemoError("existing_data.tables must be a list of approved shortcut aliases and purposes")
+    schema_shortcuts = config["existing_data"].get("schema_shortcuts", [])
+    if not isinstance(schema_shortcuts, list):
+        raise DemoError("existing_data.schema_shortcuts must be a list of destination schema names")
+    for schema in schema_shortcuts:
+        source_table_name(schema)
+    if len(set(schema_shortcuts)) != len(schema_shortcuts) or config["deployment"]["schema"] in schema_shortcuts:
+        raise DemoError("schema_shortcuts must be unique and differ from deployment.schema")
     seen = set()
     for table in tables:
-        _keys(table, ["name", "purpose"], "shortcut table")
+        _keys(table, ["name", "purpose", "schema"], "shortcut table")
         name = source_table_name(table.get("name"))
         if name in seen:
             raise DemoError(f"Duplicate shortcut alias: {name}")
         seen.add(name)
         _text(table.get("purpose"), f"{name}.purpose", 1000)
+        if "schema" in table and table["schema"] not in schema_shortcuts + [config["deployment"]["schema"]]:
+            raise DemoError(f"{name}.schema must be deployment.schema or a listed schema shortcut")
+    used = {table.get("schema") for table in tables}
+    if any(schema not in used for schema in schema_shortcuts):
+        raise DemoError("Every schema shortcut must be used by at least one approved table")
     if config.get("proposal") is not None:
         raise DemoError("Existing data uses an assessed model in data-readiness evidence, "
                         "not a synthetic proposal or generator recipes")
@@ -94,15 +107,20 @@ def generate(config, root, write_json):
         "approved_model_location": "evidence/data-readiness.json: assessment",
         "status": "needs-shortcuts-and-assessment; no inferred keys, relationships or metric baselines",
     })
-    schema = config["deployment"]["schema"]
-    names = ", ".join("'" + t["name"].replace("'", "''") + "'" for t in config["existing_data"]["tables"])
     sql = (
         "-- Review and execute only after shortcuts completion and data-readiness approval.\n"
         "-- Metadata only, scoped to approved aliases. Apply timeout/result limits from source-contract.json.\n"
-        f"SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE\n"
-        f"FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = '{schema}'\n"
-        f"AND TABLE_NAME IN ({names}) ORDER BY TABLE_NAME, ORDINAL_POSITION;\n"
     )
+    by_schema = {}
+    for table in config["existing_data"]["tables"]:
+        by_schema.setdefault(table_schema(config, table["name"]), []).append(table["name"])
+    for schema, members in by_schema.items():
+        names = ", ".join("'" + name.replace("'", "''") + "'" for name in members)
+        sql += (
+            f"SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE\n"
+            f"FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = '{schema.replace(chr(39), chr(39) * 2)}'\n"
+            f"AND TABLE_NAME IN ({names}) ORDER BY TABLE_NAME, ORDINAL_POSITION;\n"
+        )
     (root / "assessment-metadata.sql").write_text(sql, encoding="utf-8")
     (root / "OPERATOR.md").write_text(operator_guide(config), encoding="utf-8")
     instructions = (
@@ -161,9 +179,11 @@ clear state.
 
 ## 2. Manual shortcuts and permission stop gate
 In the CREATED demo lakehouse, create schema {config['deployment']['schema']} if
-needed, then individual table shortcuts under Tables in that schema. Use the
+needed, then individual table shortcuts under Tables in that schema (or, only for
+schemas listed in existing_data.schema_shortcuts, a schema-level shortcut under Tables).
+Use the
 current Fabric portal and supported Delta/table shortcuts; wait for SQL sync.
-Do not use a whole-schema shortcut or expose unrelated tables. Approved aliases:
+Do not use a whole-schema shortcut unless that schema is listed in schema_shortcuts, and do not expose unrelated tables. Approved aliases:
 {tables}
 
 Shortcuts are NOT inherently read-only. Source owners must verify effective
@@ -405,37 +425,54 @@ def shortcut_bindings(config, resources, rows):
     wid, lid = resources["workspace_id"], resources["lakehouse_id"]
     schema = config["deployment"]["schema"]
     names = {t["name"] for t in config["existing_data"]["tables"]}
+    schema_shortcuts = set(config["existing_data"].get("schema_shortcuts", []))
+    direct = {t["name"] for t in config["existing_data"]["tables"]
+              if table_schema(config, t["name"]) == schema}
+    table_paths = (f"Tables/{schema}", f"/Tables/{schema}")
+
+    def in_scope(row):
+        if row.get("path") in table_paths:
+            return True
+        return row.get("path") in ("Tables", "/Tables") and row.get("name") in schema_shortcuts
+
     bindings = []
     if uses_existing_lakehouse(config):
-        # An existing lakehouse may hold unrelated shortcuts; only the approved schema is in scope.
-        rows = [row for row in rows if not isinstance(row, dict)
-                or row.get("path") in (f"Tables/{schema}", f"/Tables/{schema}")]
+        # An existing lakehouse may hold unrelated shortcuts; only approved ones are in scope.
+        rows = [row for row in rows if not isinstance(row, dict) or in_scope(row)]
     for row in rows:
-        if (not isinstance(row, dict) or row.get("path") not in
-                (f"Tables/{schema}", f"/Tables/{schema}")
-                or not isinstance(row.get("name"), str) or row["name"] not in names):
+        if not isinstance(row, dict) or not in_scope(row) or not isinstance(row.get("name"), str):
+            raise DemoError("Shortcut inventory includes unapproved paths/tables; review scope in portal")
+        schema_level = row["path"] in ("Tables", "/Tables")
+        if not schema_level and row["name"] not in direct:
             raise DemoError("Shortcut inventory includes unapproved paths/tables; review scope in portal")
         target_spec = row.get("target")
         if not isinstance(target_spec, dict) or target_spec.get("type", "OneLake") != "OneLake":
-            raise DemoError("Only direct internal OneLake table shortcuts are supported in this path")
+            raise DemoError("Only direct internal OneLake table or schema shortcuts are supported in this path")
         target = target_spec.get("oneLake")
         if not isinstance(target, dict):
-            raise DemoError("Only direct internal OneLake table shortcuts are supported in this path")
+            raise DemoError("Only direct internal OneLake table or schema shortcuts are supported in this path")
         try:
             for key in ("workspaceId", "itemId"):
                 uuid.UUID(target[key])
             parts = target["path"].split("/")
-            if (len(parts) not in (2, 3) or parts[0] != "Tables"
+            if (len(parts) not in ((2,) if schema_level else (2, 3)) or parts[0] != "Tables"
                     or any(not part or part in {".", ".."} or "\\" in part for part in parts)):
-                raise ValueError("Not a direct table path")
+                raise ValueError("Not a direct table or schema path")
         except (KeyError, AttributeError, TypeError, ValueError) as exc:
-            raise DemoError("Shortcut needs a valid OneLake source identity and individual table path") from exc
+            raise DemoError("Shortcut needs a valid OneLake source identity and an individual "
+                            "table or schema path") from exc
         if target["workspaceId"] == wid and target["itemId"] == lid:
             raise DemoError("Shortcut cannot target this demo lakehouse itself")
         # Persist only noncredential source identity, never arbitrary connector properties.
-        bindings.append({"table": row["name"], "target": {
-            key: target[key] for key in ("workspaceId", "itemId", "path")
-        }})
+        identity = {key: target[key] for key in ("workspaceId", "itemId")}
+        if schema_level:
+            # Each approved table is bound under the schema; its existence is confirmed by assessment SQL.
+            for table in sorted(t["name"] for t in config["existing_data"]["tables"]
+                                if table_schema(config, t["name"]) == row["name"]):
+                bindings.append({"table": table, "schema_shortcut": row["name"], "target": dict(
+                    identity, path=f"{target['path']}/{table}")})
+        else:
+            bindings.append({"table": row["name"], "target": dict(identity, path=target["path"])})
     if len(bindings) != len(names) or {r["table"] for r in bindings} != names:
         raise DemoError("Missing or duplicate approved shortcuts; finish manual setup first")
     return sorted(bindings, key=lambda row: row["table"])

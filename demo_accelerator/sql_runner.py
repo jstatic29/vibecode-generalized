@@ -13,7 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from .config import DemoError, _keys, _text, digest, existing_mode
+from .config import DemoError, _keys, _text, digest, existing_mode, table_schema
 from .fabric import Client
 from .state import audit, now, read, require_gate, save
 
@@ -360,7 +360,7 @@ def columns_sql(config, table, limit):
         f"SELECT TOP ({limit + 1}) COLUMN_NAME, DATA_TYPE, IS_NULLABLE, ORDINAL_POSITION "
         "FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? "
         "ORDER BY ORDINAL_POSITION",
-        (config["deployment"]["schema"], table),
+        (table_schema(config, table), table),
     )
 
 
@@ -401,7 +401,7 @@ def conversion_expression(conversion, expression):
 def conversion_sql(config, query, columns):
     types = {row["COLUMN_NAME"]: row["DATA_TYPE"].lower() for row in columns}
     checks, parameters = [], []
-    table = quote(config["deployment"]["schema"]) + "." + quote(query["table"])
+    table = quote(table_schema(config, query["table"])) + "." + quote(query["table"])
     for conversion in query.get("conversions", []):
         name = conversion["column"]
         if name not in types or types[name] not in {"varchar", "char"}:
@@ -429,7 +429,7 @@ def check_conversions(query, rows):
 
 def date_formats_sql(config, query, columns):
     types = {row["COLUMN_NAME"]: row["DATA_TYPE"].lower() for row in columns}
-    table = quote(config["deployment"]["schema"]) + "." + quote(query["table"])
+    table = quote(table_schema(config, query["table"])) + "." + quote(query["table"])
     statements, parameters = [], []
     for name in query["date_columns"]:
         if name not in types or types[name] not in {"varchar", "char"}:
@@ -540,13 +540,13 @@ def aggregate_sql(config, query, columns, parent_columns=None):
         parameters.append(condition["value"])
     top = f"TOP ({config['scope']['max_result_rows'] + 1}) " if groups else ""
     sql = ("SELECT " + top + ", ".join(expressions) + " FROM "
-           + quote(config["deployment"]["schema"]) + "." + quote(query["table"]))
+           + quote(table_schema(config, query["table"])) + "." + quote(query["table"]))
     if extended:
         sql += " AS b"
     if "join" in query:
         join = query["join"]
         # The runner separately checks exact key types, parent uniqueness and orphans.
-        sql += (" LEFT JOIN " + quote(config["deployment"]["schema"]) + "."
+        sql += (" LEFT JOIN " + quote(table_schema(config, join["parent_table"])) + "."
                 + quote(join["parent_table"]) + " AS p ON b." + quote(join["column"])
                 + " = p." + quote(join["parent_column"]))
     if predicates:
@@ -568,9 +568,9 @@ def relationship_sql(config, query, columns, parent_columns):
         raise DemoError("Relationship key types differ; explicit reviewed mapping is required")
     if child_types[child_name] not in NUMERIC | {"date", "uniqueidentifier", "varchar", "char"}:
         raise DemoError("Unsupported relationship key type")
-    schema = quote(config["deployment"]["schema"])
-    child = schema + "." + quote(query["table"])
-    parent = schema + "." + quote(relationship["parent_table"])
+    child = quote(table_schema(config, query["table"])) + "." + quote(query["table"])
+    parent = (quote(table_schema(config, relationship["parent_table"])) + "."
+              + quote(relationship["parent_table"]))
     ck, pk = quote(child_name), quote(parent_name)
     # EXISTS preserves child grain even when a parent key is duplicated.
     return (

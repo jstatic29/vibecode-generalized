@@ -228,10 +228,13 @@ objects. Approvals, effective source-read-only verification for every execution
 identity, bounded assessment and disclosure limits all still apply.
 
 **Table names:** existing-data aliases keep the original source names (spaces and
-capitals allowed, e.g. `Stock Item`); SQL always quotes them. **Known gap:** only
-individual table shortcuts under one approved schema are supported. Schema-level
-shortcuts (e.g. separate fact and dimension schemas) need a design with per-table
-verification and are not yet implemented.
+capitals allowed, e.g. `Stock Item`); SQL always quotes them. **Schema-level shortcuts**
+are supported when the operator lists them in `existing_data.schema_shortcuts` and tags
+each approved table with its `schema`: `inspect-shortcuts` then binds each approved table
+to `<source schema path>/<table>` and ignores unlisted schemas. Table existence and
+read-only permissions are **not** machine-verified through a schema shortcut; the
+assessment SQL (per-table metadata) and owner attestation must confirm them, and the
+evidence still needs `read_only_verified` for every approved table.
 **Shortcuts alone do not ensure read-only access.** Source owners must verify
 effective read-only permissions for every execution identity, including delegated
 SQL/Direct Lake item owners. Writes through a shortcut can affect its target.

@@ -182,6 +182,14 @@ def existing_mode(config):
     return config.get("data_mode", "synthetic") == "existing-lakehouse"
 
 
+def table_schema(config, name):
+    """Destination schema of an approved table: its own, else the run's demo schema."""
+    for table in config.get("existing_data", {}).get("tables", []):
+        if table["name"] == name:
+            return table.get("schema", config["deployment"]["schema"])
+    return config["deployment"]["schema"]
+
+
 def brief(data_mode="synthetic"):
     legacy = example()
     result = {

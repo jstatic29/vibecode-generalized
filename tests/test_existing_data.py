@@ -347,6 +347,44 @@ class ExistingRunTests(unittest.TestCase):
             setup_lakehouse(root, 0, self.client)
         self.assertEqual(self.client.posts, [])
 
+    def test_schema_level_shortcut_derives_per_table_bindings(self):
+        from demo_accelerator.config import table_schema
+        from demo_accelerator.existing_data import shortcut_bindings
+        config = intake()
+        config["existing_data"]["schema_shortcuts"] = ["FactSc"]
+        config["existing_data"]["tables"][0]["schema"] = "FactSc"
+        validate(config)
+        self.assertEqual(table_schema(config, "orders"), "FactSc")
+        resources = {"workspace_id": WORKSPACE, "lakehouse_id": LAKEHOUSE}
+        row = {"path": "Tables", "name": "FactSc", "target": {"type": "OneLake", "oneLake": {
+            "workspaceId": WORKSPACE, "itemId": SOURCE, "path": "Tables/Fact"}}}
+        unrelated = {"path": "Tables", "name": "Other", "target": row["target"]}
+        config["existing_data"]["use_existing_lakehouse"] = True
+        bindings = shortcut_bindings(config, resources, [row, unrelated])
+        self.assertEqual(bindings, [{"table": "orders", "schema_shortcut": "FactSc", "target": {
+            "workspaceId": WORKSPACE, "itemId": SOURCE, "path": "Tables/Fact/orders"}}])
+        with self.assertRaises(DemoError):
+            shortcut_bindings(config, resources, [dict(row, target={"oneLake": {
+                "workspaceId": WORKSPACE, "itemId": SOURCE, "path": "Tables/Fact/orders"}})])
+        config["existing_data"]["use_existing_lakehouse"] = False
+        with self.assertRaises(DemoError):
+            shortcut_bindings(config, resources, [row, unrelated])
+
+    def test_schema_shortcut_validation_and_metadata_sql(self):
+        config = intake()
+        config["existing_data"]["schema_shortcuts"] = ["FactSc"]
+        with self.assertRaisesRegex(DemoError, "at least one"):
+            validate(config)
+        config["existing_data"]["tables"][0]["schema"] = "Missing"
+        with self.assertRaisesRegex(DemoError, "listed schema"):
+            validate(config)
+        config["existing_data"]["tables"][0]["schema"] = "FactSc"
+        from demo_accelerator.sql_runner import columns_sql
+        self.assertEqual(columns_sql(config, "orders", 5)[1], ("FactSc", "orders"))
+            generate(config, Path(temporary))
+            self.assertIn("TABLE_SCHEMA = 'FactSc'",
+                          (Path(temporary) / "assessment-metadata.sql").read_text())
+
     def test_ambiguous_create_never_reposts(self):
         self.client.lose_create = True
         with self.assertRaisesRegex(DemoError, "outcome"):
