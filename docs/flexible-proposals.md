@@ -21,7 +21,7 @@ select `data_mode: "existing-lakehouse"`; see
 [discovery/data reference](../.github/skills/fabric-demo-companion/references/discovery-and-data.md).
 The alternative creates a dedicated lakehouse (or, with a warning, reuses an approved
 existing one), stops for manual individual table
-shortcuts and effective source-read-only permission verification, then assesses
+shortcuts (or declared schema-level shortcuts) and effective source-read-only permission verification, then assesses
 only approved metadata/aggregates. It does not reinterpret existing tables as
 generator recipes, generate synthetic facts or label real data synthetic.
 `proposal` stays null; the accepted data-readiness assessment supplies one shared
