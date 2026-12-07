@@ -381,6 +381,7 @@ class ExistingRunTests(unittest.TestCase):
         config["existing_data"]["tables"][0]["schema"] = "FactSc"
         from demo_accelerator.sql_runner import columns_sql
         self.assertEqual(columns_sql(config, "orders", 5)[1], ("FactSc", "orders"))
+        with tempfile.TemporaryDirectory() as temporary:
             generate(config, Path(temporary))
             self.assertIn("TABLE_SCHEMA = 'FactSc'",
                           (Path(temporary) / "assessment-metadata.sql").read_text())
