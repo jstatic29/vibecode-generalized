@@ -42,7 +42,10 @@ approval or provide additional deployment adapters.
   Stop for the operator to create individual table shortcuts (or listed
   existing_data.schema_shortcuts schema-level shortcuts); inspect exact targets.
   Shortcuts do not enforce read-only: verify effective source permissions for all
-  execution identities, including delegated owners. If unavailable, stop; no write probe.
+  execution identities, including delegated owners. If unavailable, stop; no write probe,
+  unless the intake sets `existing_data.allow_source_write_authority` for an operator holding
+  write authority: proceed with a prominent recorded warning, attest it as write authority
+  present (never read-only verified) and keep tooling reads-only.
   No source/shortcut-target DDL/DML, description edits, maintenance, record previews
   or copies. Apply query/scan/disclosure limits and recheck freshness/drift before
   publication. Curated outputs need separate approval outside shortcut paths.

@@ -238,7 +238,14 @@ evidence still needs `read_only_verified` for every approved table.
 **Shortcuts alone do not ensure read-only access.** Source owners must verify
 effective read-only permissions for every execution identity, including delegated
 SQL/Direct Lake item owners. Writes through a shortcut can affect its target.
-If source read-only access cannot be established, stop; do not try a test write.
+If source read-only access cannot be established, stop; do not try a test write. The only
+exception is an explicit intake opt-in, `existing_data.allow_source_write_authority: true`,
+for an operator who holds write authority and accepts responsibility: the run proceeds with a
+prominent warning, each binding is attested `read_only_verified: false` +
+`write_authority_present: true` (never as read-only verified), the check is
+`source_access_reviewed`, and the evidence records "write authority present, reads-only
+enforced by tooling". Tooling stays read-only (SELECT-only guards, no write probe, no writes
+through shortcut paths). Default behavior still stops.
 See [OneLake shortcuts and security](https://learn.microsoft.com/en-us/fabric/onelake/onelake-shortcuts).
 
 ```powershell

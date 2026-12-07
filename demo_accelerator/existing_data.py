@@ -29,10 +29,13 @@ def validate_existing(config):
         value = config["scope"].get(key)
         if type(value) is not int or not 1 <= value <= upper:
             raise DemoError(f"scope.{key} must be an integer from 1 to {upper}")
-    _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse", "schema_shortcuts"],
+    _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse", "schema_shortcuts",
+                    "allow_source_write_authority"],
           "existing_data")
     if type(config["existing_data"].get("use_existing_lakehouse", False)) is not bool:
         raise DemoError("existing_data.use_existing_lakehouse must be true or false")
+    if type(config["existing_data"].get("allow_source_write_authority", False)) is not bool:
+        raise DemoError("existing_data.allow_source_write_authority must be true or false")
     tables = config["existing_data"].get("tables")
     if not isinstance(tables, list):
         raise DemoError("existing_data.tables must be a list of approved shortcut aliases and purposes")
@@ -167,6 +170,12 @@ def destination_behavior(config):
 
 def operator_guide(config):
     tables = "\n".join(f"- {t['name']}: {t['purpose']}" for t in config["existing_data"]["tables"])
+    write_authority_clause = (
+        " unless the intake sets existing_data.allow_source_write_authority: then a holder of write "
+        "authority may proceed with a prominent recorded warning, attest each binding as "
+        "read_only_verified false + write_authority_present true (never as read-only verified), "
+        "and accept responsibility; the tooling still performs reads only"
+        if allows_write_authority(config) else "")
     return f"""# Existing-lakehouse demo run
 
 ## 1. Dedicated destination approval
@@ -190,8 +199,8 @@ Shortcuts are NOT inherently read-only. Source owners must verify effective
 read-only permissions for the operator and every runtime identity/connection;
 include delegated SQL/Direct Lake item owners, not just the signed-in viewer.
 Workspace roles or source write grants must not allow target mutation.
-If read-only access cannot be established, STOP. Never test this by attempting
-a write. Do not edit descriptions, optimize/vacuum, merge, delete or otherwise
+If read-only access cannot be established, STOP{write_authority_clause}. Never test this by
+attempting a write. Do not edit descriptions, optimize/vacuum, merge, delete or otherwise
 write through shortcuts. No automated ACL changes or shortcut creation.
 Approve/complete shortcuts with actual source-target mapping, destination IDs,
 SQL visibility and source permission references. Approve shortcuts, run
@@ -254,9 +263,10 @@ def evidence_fields(config, gate):
     names = [t["name"] for t in config["existing_data"]["tables"]]
     target = {"workspace_id": None, "lakehouse_id": None}
     if gate == "shortcuts":
+        extra = {"write_authority_present": False} if allows_write_authority(config) else {}
         return {"destination": target, "bindings": [
             {"table": name, "source_reference": "", "permission_reference": "",
-             "target": None, "read_only_verified": False} for name in names]}
+             "target": None, "read_only_verified": False, **extra} for name in names]}
     if gate == "data-readiness":
         return {"destination": target, "assessment": {
             "observed_at": None, "business_question": "", "sensitivity_and_disclosure": "",
@@ -295,13 +305,19 @@ def validate_evidence(config, state, gate, report, root):
             raise DemoError("Shortcut bindings must exactly cover approved table aliases")
         for row in rows:
             _keys(row, ["table", "source_reference", "permission_reference", "target",
-                        "read_only_verified"], "shortcut binding")
+                        "read_only_verified", "write_authority_present"], "shortcut binding")
             if row.get("target") != targets[row["table"]]:
                 raise DemoError("Binding target must exactly match the inspected OneLake target")
             for field in ("source_reference", "permission_reference"):
                 _text(row.get(field), f"binding.{field}", 2000)
             if row.get("read_only_verified") is not True:
-                raise DemoError("Every binding needs effective read-only permission verification")
+                if not (allows_write_authority(config) and row.get("read_only_verified") is False
+                        and row.get("write_authority_present") is True):
+                    raise DemoError("Every binding needs effective read-only permission verification"
+                                    " (or, only with existing_data.allow_source_write_authority, "
+                                    "read_only_verified false and write_authority_present true)")
+            elif row.get("write_authority_present") is True:
+                raise DemoError("A binding cannot be both read-only verified and write-authority present")
         return
     assessment = report.get("assessment")
     if not isinstance(assessment, dict):
@@ -399,6 +415,16 @@ REUSE_WARNING = (
     "this run and are not assessed. Confirm it is schema-enabled and that this demo may add shortcuts "
     "under the approved schema. Do not write, alter or delete existing objects; unrelated items are "
     "ignored, and approved assessment, source-read-only and disclosure limits still apply.")
+
+
+WRITE_AUTHORITY_WARNING = (
+    "WARNING: the operator holds write authority on source/shortcut targets and has accepted "
+    "responsibility. Effective read-only access is NOT verified. This run performs reads only, "
+    "enforced by tooling (SELECT-only guards, no write probe, no writes through shortcut paths).")
+
+
+def allows_write_authority(config):
+    return bool(config.get("existing_data", {}).get("allow_source_write_authority", False))
 
 
 def uses_existing_lakehouse(config):
@@ -503,5 +529,8 @@ def inspect_shortcuts(root, client=None):
     resources["shortcut_inventory"] = {
         "evidence": relative, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     audit(root, state, "inspect-shortcuts", "shortcuts", evidence=relative)
-    return {**evidence, "inventory_sha256": resources["shortcut_inventory"]["sha256"],
-            "next": "Review targets and effective permissions, then complete shortcuts with owner evidence"}
+    result = {**evidence, "inventory_sha256": resources["shortcut_inventory"]["sha256"],
+              "next": "Review targets and effective permissions, then complete shortcuts with owner evidence"}
+    if allows_write_authority(config):
+        result["warning"] = WRITE_AUTHORITY_WARNING
+    return result

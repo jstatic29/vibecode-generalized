@@ -159,6 +159,13 @@ REQUIRED_CHECKS = {
 }
 
 
+def required_checks(config, gate):
+    checks = REQUIRED_CHECKS[gate]
+    if gate == "shortcuts" and config.get("existing_data", {}).get("allow_source_write_authority"):
+        return ["source_access_reviewed" if key == "source_read_only_verified" else key for key in checks]
+    return checks
+
+
 def complete(root, gate, report):
     config, state = read(root)
     require_gate(state, gate, approved=True)
@@ -169,7 +176,7 @@ def complete(root, gate, report):
     checks = report.get("checks", {})
     if not isinstance(checks, dict):
         raise DemoError("Evidence checks must be an object")
-    missing = [key for key in REQUIRED_CHECKS[gate] if checks.get(key) is not True]
+    missing = [key for key in required_checks(config, gate) if checks.get(key) is not True]
     if missing:
         raise DemoError(f"Missing successful checks: {', '.join(missing)}")
     if report.get("config_hash") != state["config_hash"]:
@@ -186,6 +193,9 @@ def complete(root, gate, report):
     evidence = {"kind": "operator-attestation", "recorded_at": now(), **report}
     # Caller cannot disguise an attestation as an automated verification.
     evidence["kind"] = "operator-attestation"
+    if gate == "shortcuts" and any(b.get("write_authority_present") for b in report.get("bindings", [])):
+        evidence["source_access"] = ("write authority present, reads-only enforced by tooling; "
+                                     "NOT read-only verified")
     relative = f"evidence/{gate}.json"
     target = Path(root) / relative
     target.parent.mkdir(exist_ok=True)

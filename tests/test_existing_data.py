@@ -461,6 +461,45 @@ class ExistingRunTests(unittest.TestCase):
         evidence = json.loads((self.root / state["gates"]["shortcuts"]["evidence"]).read_text())
         self.assertEqual(evidence["kind"], "operator-attestation")
 
+    def test_write_authority_requires_opt_in_and_is_never_recorded_as_read_only(self):
+        report = self.shortcuts_report()
+        for binding in report["bindings"]:
+            binding.update(read_only_verified=False, write_authority_present=True)
+        with self.assertRaisesRegex(DemoError, "read-only permission verification"):
+            complete(self.root, "shortcuts", copy.deepcopy(report))
+
+        config = intake()
+        config["existing_data"]["allow_source_write_authority"] = True
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            generate(config, root)
+            self.assertIn("WRITE", (root / "OPERATOR.md").read_text().upper())
+            initialize(root, config)
+            client = FakeExistingFabric()
+            approve(root, "lakehouse-setup", "Explicit creation permission")
+            setup_lakehouse(root, 0, client)
+            approve(root, "shortcuts", "Manual shortcut and target permission checkpoint")
+            inventory = inspect_shortcuts(root, client)
+            self.assertIn("write authority", inventory["warning"])
+            evidence = copy.deepcopy(report)
+            evidence["config_hash"] = read(root)[1]["config_hash"]
+            evidence["destination"] = {"workspace_id": read(root)[1]["resources"]["workspace_id"],
+                                       "lakehouse_id": read(root)[1]["resources"]["lakehouse_id"]}
+            evidence["inventory_sha256"] = inventory["inventory_sha256"]
+            for binding, observed in zip(evidence["bindings"], inventory["bindings"]):
+                binding["target"] = observed["target"]
+            with self.assertRaisesRegex(DemoError, "source_access_reviewed"):
+                complete(root, "shortcuts", evidence)
+            evidence["checks"].pop("source_read_only_verified")
+            evidence["checks"]["source_access_reviewed"] = True
+            both = copy.deepcopy(evidence)
+            both["bindings"][0]["read_only_verified"] = True
+            with self.assertRaisesRegex(DemoError, "both"):
+                complete(root, "shortcuts", both)
+            complete(root, "shortcuts", evidence)
+            saved = json.loads((root / read(root)[1]["gates"]["shortcuts"]["evidence"]).read_text())
+            self.assertIn("NOT read-only verified", saved["source_access"])
+
     def test_inventory_evidence_is_tamper_checked(self):
         self.shortcuts_report()
         state = read(self.root)[1]

@@ -10,7 +10,7 @@ from .artifacts import generate, scenario_contract
 from .config import DemoError, SCENARIOS, brief, example, existing_mode, load
 from .discovery import research_brief
 from .fabric import Client, deploy_data, preflight
-from .state import REQUIRED_CHECKS, approve, complete, initialize, locked, read
+from .state import REQUIRED_CHECKS, required_checks, approve, complete, initialize, locked, read
 
 
 def parser():
@@ -182,7 +182,7 @@ def execute(args):
                     extra["inventory_sha256"] = state["resources"].get(
                         "shortcut_inventory", {}).get("sha256")
             return {"config_hash": state["config_hash"], "notes": "", **extra,
-                    "references": [], "checks": {key: False for key in REQUIRED_CHECKS[args.gate]}}
+                    "references": [], "checks": {key: False for key in required_checks(config, args.gate)}}
         if args.command == "approve":
             approve(args.run_dir, args.gate, args.note)
             return {"gate": args.gate, "status": "approved"}
