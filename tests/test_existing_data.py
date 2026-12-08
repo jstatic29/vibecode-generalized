@@ -388,13 +388,31 @@ class ExistingRunTests(unittest.TestCase):
             shortcut_bindings(config, resources,
                               [row(f"Tables/{config['deployment']['schema']}/orders")])
 
+    def test_table_shortcuts_allowed_in_declared_non_demo_schema(self):
+        from demo_accelerator.existing_data import shortcut_bindings
+        config = intake()
+        config["existing_data"]["table_shortcut_schemas"] = ["ShortcutTemp"]
+        with self.assertRaisesRegex(DemoError, "at least one"):
+            validate(config)
+        config["existing_data"]["tables"][0]["schema"] = "ShortcutTemp"
+        validate(config)
+        resources = {"workspace_id": WORKSPACE, "lakehouse_id": LAKEHOUSE}
+        row = {"path": "Tables/ShortcutTemp", "name": "orders", "target": {"type": "OneLake", "oneLake": {
+            "workspaceId": WORKSPACE, "itemId": SOURCE, "path": "Tables/Fact/orders"}}}
+        self.assertEqual(shortcut_bindings(config, resources, [row])[0]["table"], "orders")
+        with self.assertRaises(DemoError):
+            shortcut_bindings(config, resources, [dict(row, path="Tables/Other")])
+        config["existing_data"]["table_shortcut_schemas"] = [config["deployment"]["schema"]]
+        with self.assertRaisesRegex(DemoError, "differ"):
+            validate(config)
+
     def test_schema_shortcut_validation_and_metadata_sql(self):
         config = intake()
         config["existing_data"]["schema_shortcuts"] = ["FactSc"]
         with self.assertRaisesRegex(DemoError, "at least one"):
             validate(config)
         config["existing_data"]["tables"][0]["schema"] = "Missing"
-        with self.assertRaisesRegex(DemoError, "listed schema"):
+        with self.assertRaisesRegex(DemoError, "listed shortcut schema"):
             validate(config)
         config["existing_data"]["tables"][0]["schema"] = "FactSc"
         from demo_accelerator.sql_runner import columns_sql

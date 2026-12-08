@@ -39,7 +39,8 @@ approval or provide additional deployment adapters.
 - Select synthetic (default) or existing-lakehouse mode before generation. Existing
   mode requires lakehouse-setup -> shortcuts -> data-readiness before story/design
   and common downstream gates. Never run synthetic notebooks/deploy-data there.
-  Stop for the operator to create individual table shortcuts (or listed
+  Stop for the operator to create individual table shortcuts (in deployment.schema or
+  listed existing_data.table_shortcut_schemas; or listed
   existing_data.schema_shortcuts schema-level shortcuts); inspect exact targets.
   Shortcuts do not enforce read-only: verify effective source permissions for all
   execution identities, including delegated owners. If unavailable, stop; no write probe,

@@ -30,7 +30,7 @@ def validate_existing(config):
         if type(value) is not int or not 1 <= value <= upper:
             raise DemoError(f"scope.{key} must be an integer from 1 to {upper}")
     _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse", "schema_shortcuts",
-                    "allow_source_write_authority"],
+                    "allow_source_write_authority", "table_shortcut_schemas"],
           "existing_data")
     if type(config["existing_data"].get("use_existing_lakehouse", False)) is not bool:
         raise DemoError("existing_data.use_existing_lakehouse must be true or false")
@@ -46,6 +46,16 @@ def validate_existing(config):
         source_table_name(schema)
     if len(set(schema_shortcuts)) != len(schema_shortcuts) or config["deployment"]["schema"] in schema_shortcuts:
         raise DemoError("schema_shortcuts must be unique and differ from deployment.schema")
+    table_schemas = config["existing_data"].get("table_shortcut_schemas", [])
+    if not isinstance(table_schemas, list):
+        raise DemoError("existing_data.table_shortcut_schemas must be a list of destination schema names")
+    for schema in table_schemas:
+        source_table_name(schema)
+    if (len(set(table_schemas)) != len(table_schemas)
+            or {config["deployment"]["schema"], *schema_shortcuts} & set(table_schemas)):
+        raise DemoError("table_shortcut_schemas must be unique and differ from deployment.schema "
+                        "and schema_shortcuts")
+    schema_shortcuts_all = schema_shortcuts + table_schemas
     seen = set()
     for table in tables:
         _keys(table, ["name", "purpose", "schema"], "shortcut table")
@@ -54,11 +64,11 @@ def validate_existing(config):
             raise DemoError(f"Duplicate shortcut alias: {name}")
         seen.add(name)
         _text(table.get("purpose"), f"{name}.purpose", 1000)
-        if "schema" in table and table["schema"] not in schema_shortcuts + [config["deployment"]["schema"]]:
-            raise DemoError(f"{name}.schema must be deployment.schema or a listed schema shortcut")
+        if "schema" in table and table["schema"] not in schema_shortcuts_all + [config["deployment"]["schema"]]:
+            raise DemoError(f"{name}.schema must be deployment.schema or a listed shortcut schema")
     used = {table.get("schema") for table in tables}
-    if any(schema not in used for schema in schema_shortcuts):
-        raise DemoError("Every schema shortcut must be used by at least one approved table")
+    if any(schema not in used for schema in schema_shortcuts_all):
+        raise DemoError("Every shortcut schema must be used by at least one approved table")
     if config.get("proposal") is not None:
         raise DemoError("Existing data uses an assessed model in data-readiness evidence, "
                         "not a synthetic proposal or generator recipes")
@@ -192,7 +202,8 @@ clear state.
 
 ## 2. Manual shortcuts and permission stop gate
 In the CREATED demo lakehouse, create schema {config['deployment']['schema']} if
-needed, then individual table shortcuts under Tables in that schema (or, only for
+needed, then individual table shortcuts under Tables in that schema (or in a schema listed in
+existing_data.table_shortcut_schemas; or, only for
 schemas listed in existing_data.schema_shortcuts, a schema-level shortcut under Tables).
 Use the
 current Fabric portal and supported Delta/table shortcuts; wait for SQL sync.
@@ -464,9 +475,9 @@ def shortcut_bindings(config, resources, rows):
     schema = config["deployment"]["schema"]
     names = {t["name"] for t in config["existing_data"]["tables"]}
     schema_shortcuts = set(config["existing_data"].get("schema_shortcuts", []))
-    direct = {t["name"] for t in config["existing_data"]["tables"]
-              if table_schema(config, t["name"]) == schema}
-    table_paths = (f"Tables/{schema}", f"/Tables/{schema}")
+    table_schemas = [schema, *config["existing_data"].get("table_shortcut_schemas", [])]
+    direct = {(table_schema(config, t["name"]), t["name"]) for t in config["existing_data"]["tables"]}
+    table_paths = {p for s in table_schemas for p in (f"Tables/{s}", f"/Tables/{s}")}
 
     def in_scope(row):
         if row.get("path") in table_paths:
@@ -481,7 +492,8 @@ def shortcut_bindings(config, resources, rows):
         if not isinstance(row, dict) or not in_scope(row) or not isinstance(row.get("name"), str):
             raise DemoError("Shortcut inventory includes unapproved paths/tables; review scope in portal")
         schema_level = row["path"] in ("Tables", "/Tables")
-        if not schema_level and row["name"] not in direct:
+        if not schema_level and (row["path"].replace("/Tables/", "Tables/", 1).split("/", 1)[1],
+                                 row["name"]) not in direct:
             raise DemoError("Shortcut inventory includes unapproved paths/tables; review scope in portal")
         target_spec = row.get("target")
         if not isinstance(target_spec, dict) or target_spec.get("type", "OneLake") != "OneLake":
@@ -503,7 +515,8 @@ def shortcut_bindings(config, resources, rows):
             if not uses_existing_lakehouse(config):
                 raise DemoError("Shortcut cannot target this demo lakehouse itself "
                                 "(allowed only with existing_data.use_existing_lakehouse)")
-            own = {config["deployment"]["schema"], *config["existing_data"].get("schema_shortcuts", [])}
+            own = {config["deployment"]["schema"], *config["existing_data"].get("schema_shortcuts", []),
+                   *config["existing_data"].get("table_shortcut_schemas", [])}
             if parts[1] in own:
                 raise DemoError("Shortcut cannot target the demo output schema or its own shortcut schemas")
         # Persist only noncredential source identity, never arbitrary connector properties.
