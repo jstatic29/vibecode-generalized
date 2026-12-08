@@ -40,7 +40,8 @@ with no synthetic notebook, previews or expected.json.
 1. Approve lakehouse-setup, then run setup-lakehouse. Only a NEW dedicated,
    schema-enabled demo lakehouse is created; save/reuse its exact identity.
 2. STOP for the operator to create individual internal OneLake table shortcuts
-   under Tables in the approved demo_ schema of that CREATED (or approved
+   under Tables in the approved demo_ schema (or a schema listed in
+   existing_data.table_shortcut_schemas, any name) of that CREATED (or approved
    existing) lakehouse. A whole-schema shortcut is allowed only for a schema
    listed in existing_data.schema_shortcuts (target Tables/<schema>, only
    approved tables used; table existence/read-only need SQL and owner evidence).
