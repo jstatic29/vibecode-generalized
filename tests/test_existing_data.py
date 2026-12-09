@@ -497,6 +497,20 @@ class ExistingRunTests(unittest.TestCase):
         evidence = json.loads((self.root / state["gates"]["shortcuts"]["evidence"]).read_text())
         self.assertEqual(evidence["kind"], "operator-attestation")
 
+    def test_access_plan_summarizes_selected_options(self):
+        from demo_accelerator.existing_data import access_plan
+        config = intake()
+        plan = access_plan(config)
+        self.assertIn("NEW", plan["outputs"])
+        self.assertIn("shortcuts", plan["source_access"])
+        self.assertIn("Read-only", plan["source_permission"])
+        config["existing_data"].update(use_existing_lakehouse=True, direct_tables=True,
+                                       allow_source_write_authority=True)
+        plan = access_plan(config)
+        self.assertIn("EXISTING", plan["outputs"])
+        self.assertIn("Direct tables", plan["source_access"])
+        self.assertIn("NOT read-only verified", plan["source_permission"])
+
     def test_direct_tables_mode_skips_shortcuts_and_requires_reuse(self):
         config = intake()
         config["existing_data"]["direct_tables"] = True

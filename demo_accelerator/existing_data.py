@@ -94,8 +94,35 @@ def require_tables(config):
         raise DemoError("Select table shortcut aliases/purposes in existing_data.tables before generation")
 
 
+def access_plan(config):
+    """Plain-language summary of the operator-selected existing-data choices."""
+    existing = config["existing_data"]
+    direct = uses_direct_tables(config)
+    if direct:
+        reach = "Direct tables: no shortcuts; each approved table is used where it already lives"
+    elif existing.get("schema_shortcuts") or existing.get("table_shortcut_schemas"):
+        reach = "Shortcuts, including operator-named schemas (table_shortcut_schemas/schema_shortcuts)"
+    else:
+        reach = "Individual table shortcuts in the demo schema"
+    return {
+        "outputs": ("EXISTING lakehouse reused (warning applies)" if uses_existing_lakehouse(config)
+                    else "NEW accelerator-created lakehouse"),
+        "source_access": reach,
+        "source_permission": ("Write authority present (recorded warning; tooling still reads only; "
+                              "NOT read-only verified)" if allows_write_authority(config)
+                              else "Read-only must be verified for every execution identity"),
+        "tooling": "Reads only on source tables; curated outputs only in the approved demo schema",
+        "assessment_route": "SQL via specialist MCP (default); ODBC runner only on explicit opt-in",
+    }
+
+
+def access_plan_text(config):
+    return "\n".join(f"- {key.replace(chr(95), chr(32))}: {value}" for key, value in access_plan(config).items())
+
+
 def plan(config):
     return {
+        "access_plan": access_plan(config),
         "data_mode": "existing-lakehouse", "fabric_writes": False,
         "customer": config["customer"], "audience": config["audience"],
         "sources": config["sources"], "features": config["features"],
@@ -211,6 +238,10 @@ def operator_guide(config):
         "table exists, then attest it with the direct_tables_identified check. " + DIRECT_TABLES_WARNING
         + "\n" if uses_direct_tables(config) else "")
     return f"""# Existing-lakehouse demo run
+
+## 0. Selected data-access plan (confirm before approving anything)
+{access_plan_text(config)}
+To change any of these, change the intake and generate a new run.
 
 ## 1. Dedicated destination approval
 Read source-contract.json. Approve lakehouse-setup for workspace

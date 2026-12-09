@@ -37,6 +37,20 @@ approved workspace/new lakehouse/demo_ schema. Keep `proposal: null`. `plan`
 returns discovery/assessment guidance; `generate` freezes a distinct work package
 with no synthetic notebook, previews or expected.json.
 
+Before generation, ask the operator these four questions (ask_user), then set the
+intake fields and read back the one-line summary (the plan command and OPERATOR.md
+section 0 print it as access_plan) for confirmation:
+   a. Outputs: new accelerator-created lakehouse (default) | existing lakehouse
+      (use_existing_lakehouse).
+   b. Source access: demo_-schema table shortcuts | shortcuts in own schema names
+      (table_shortcut_schemas) | whole-schema shortcuts (schema_shortcuts) |
+      same-lakehouse shortcut targets (needs reuse) | direct tables, no shortcuts
+      (direct_tables, needs reuse, per-table schema).
+   c. Source permission: read-only, verified (default) | write authority held
+      (allow_source_write_authority; recorded warning, never read-only verified).
+   d. Assessment route: specialist SQL MCP (default) | ODBC runner (explicit opt-in).
+Reject invalid combinations before generating; changes need a new run.
+
 1. Approve lakehouse-setup, then run setup-lakehouse. By default only a NEW dedicated,
    schema-enabled demo lakehouse is created; save/reuse its exact identity.
 2. STOP for the operator to create individual internal OneLake table shortcuts
