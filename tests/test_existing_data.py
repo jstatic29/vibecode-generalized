@@ -497,6 +497,40 @@ class ExistingRunTests(unittest.TestCase):
         evidence = json.loads((self.root / state["gates"]["shortcuts"]["evidence"]).read_text())
         self.assertEqual(evidence["kind"], "operator-attestation")
 
+    def test_direct_tables_mode_skips_shortcuts_and_requires_reuse(self):
+        config = intake()
+        config["existing_data"]["direct_tables"] = True
+        with self.assertRaisesRegex(DemoError, "use_existing_lakehouse"):
+            validate(config)
+        config["existing_data"]["use_existing_lakehouse"] = True
+        with self.assertRaisesRegex(DemoError, "its own existing schema"):
+            validate(config)
+        config["existing_data"]["tables"][0]["schema"] = "dbo"
+        validate(config)
+        config["existing_data"]["schema_shortcuts"] = ["FactSc"]
+        with self.assertRaisesRegex(DemoError, "cannot be combined"):
+            validate(config)
+        config["existing_data"]["schema_shortcuts"] = []
+        config["existing_data"]["allow_source_write_authority"] = True
+        client = FakeExistingFabric()
+        client.shortcuts = []
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            generate(config, root)
+            self.assertIn("DIRECT TABLES", (root / "OPERATOR.md").read_text())
+            initialize(root, config)
+            client.items.append({"id": LAKEHOUSE, "displayName": config["deployment"]["lakehouse_name"],
+                                 "type": "Lakehouse"})
+            approve(root, "lakehouse-setup", "Approved reuse of existing lakehouse")
+            setup_lakehouse(root, 0, client)
+            approve(root, "shortcuts", "Direct tables acknowledged")
+            inventory = inspect_shortcuts(root, client)
+            self.assertIn("direct-table", inventory["warning"])
+            self.assertEqual(inventory["bindings"][0]["target"]["path"], "Tables/dbo/orders")
+            from demo_accelerator.state import required_checks
+            self.assertIn("direct_tables_identified", required_checks(config, "shortcuts"))
+            self.assertNotIn("manual_shortcuts_created", required_checks(config, "shortcuts"))
+
     def test_write_authority_requires_opt_in_and_is_never_recorded_as_read_only(self):
         report = self.shortcuts_report()
         for binding in report["bindings"]:

@@ -247,7 +247,7 @@ prominent warning, each binding is attested `read_only_verified: false` +
 enforced by tooling". Tooling stays read-only (SELECT-only guards, no write probe, no writes
 through shortcut paths). Default behavior still stops.
 
-Individual table shortcuts may also live in other schemas (any name) declared in `existing_data.table_shortcut_schemas`; set each table's `schema` to match. Only `deployment.schema` must be a `demo_` name.
+Individual table shortcuts may also live in other schemas (any name) declared in `existing_data.table_shortcut_schemas`; set each table's `schema` to match. Only `deployment.schema` must be a `demo_` name. Direct tables (`existing_data.direct_tables`, requires `use_existing_lakehouse`) skip shortcuts: each table sets its own existing `schema` (not `deployment.schema`), no shortcut schemas are allowed, existence is operator-attested, a prominent warning is recorded, and the tooling stays reads-only.
 
 Same-lakehouse sources: with `existing_data.use_existing_lakehouse`, shortcuts may target the same lakehouse (never `deployment.schema` or a listed shortcut schema); a recorded warning says source and demo lakehouse are the same item, source stays read-only through tooling, and the accelerator writes only to `deployment.schema`. Acknowledge it in the shortcuts approval note.
 See [OneLake shortcuts and security](https://learn.microsoft.com/en-us/fabric/onelake/onelake-shortcuts).

@@ -603,10 +603,15 @@ def run(root, expected_login=None, plan=None, client=None, session_factory=None,
         inventory = state["resources"]["shortcut_inventory"]
         original = json.loads((Path(root) / inventory["evidence"]).read_text(encoding="utf-8"))
         wid, lid = state["resources"]["workspace_id"], state["resources"]["lakehouse_id"]
-        live = (inventory_client or Client(skill="onelake-catalog-cli")).listing(
-            f"/v1/workspaces/{wid}/items/{lid}/shortcuts")
-        if shortcut_bindings(config, state["resources"], live) != original["bindings"]:
-            raise DemoError("Shortcut targets drifted since approval; stop and review source permissions")
+        from .existing_data import direct_bindings, uses_direct_tables
+        if uses_direct_tables(config):
+            if direct_bindings(config, state["resources"]) != original["bindings"]:
+                raise DemoError("Direct table bindings drifted since approval")
+        else:
+            live = (inventory_client or Client(skill="onelake-catalog-cli")).listing(
+                f"/v1/workspaces/{wid}/items/{lid}/shortcuts")
+            if shortcut_bindings(config, state["resources"], live) != original["bindings"]:
+                raise DemoError("Shortcut targets drifted since approval; stop and review source permissions")
     _text(expected_login, "expected_login", 254)
     client = client or Client(skill="sqldw-cli")
     server, database, endpoint_id = endpoint(config, state, client)

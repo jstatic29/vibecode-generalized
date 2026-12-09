@@ -42,7 +42,7 @@ approval or provide additional deployment adapters.
   Stop for the operator to create individual table shortcuts (in deployment.schema or
   listed existing_data.table_shortcut_schemas; or listed
   existing_data.schema_shortcuts schema-level shortcuts); inspect exact targets.
-  Shortcuts do not enforce read-only: verify effective source permissions for all
+  Direct tables (existing_data.direct_tables, with use_existing_lakehouse): no shortcuts, per-table existing schema, operator-attested existence, prominent warning, tooling reads-only. Shortcuts do not enforce read-only: verify effective source permissions for all
   execution identities, including delegated owners. If unavailable, stop; no write probe,
   unless the intake sets `existing_data.allow_source_write_authority` for an operator holding
   write authority: proceed with a prominent recorded warning, attest it as write authority

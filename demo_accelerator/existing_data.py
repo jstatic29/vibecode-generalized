@@ -30,7 +30,7 @@ def validate_existing(config):
         if type(value) is not int or not 1 <= value <= upper:
             raise DemoError(f"scope.{key} must be an integer from 1 to {upper}")
     _keys(config.get("existing_data"), ["tables", "use_existing_lakehouse", "schema_shortcuts",
-                    "allow_source_write_authority", "table_shortcut_schemas"],
+                    "allow_source_write_authority", "table_shortcut_schemas", "direct_tables"],
           "existing_data")
     if type(config["existing_data"].get("use_existing_lakehouse", False)) is not bool:
         raise DemoError("existing_data.use_existing_lakehouse must be true or false")
@@ -55,6 +55,19 @@ def validate_existing(config):
             or {config["deployment"]["schema"], *schema_shortcuts} & set(table_schemas)):
         raise DemoError("table_shortcut_schemas must be unique and differ from deployment.schema "
                         "and schema_shortcuts")
+    direct = config["existing_data"].get("direct_tables", False)
+    if type(direct) is not bool:
+        raise DemoError("existing_data.direct_tables must be true or false")
+    if direct:
+        if not config["existing_data"].get("use_existing_lakehouse"):
+            raise DemoError("direct_tables requires existing_data.use_existing_lakehouse")
+        if schema_shortcuts or table_schemas:
+            raise DemoError("direct_tables cannot be combined with schema_shortcuts or table_shortcut_schemas")
+        for table in tables:
+            if not isinstance(table, dict) or table.get("schema") in (None, config["deployment"]["schema"]):
+                raise DemoError("With direct_tables every table needs its own existing schema "
+                                "(not deployment.schema, which is the demo output schema)")
+            source_table_name(table["schema"])
     schema_shortcuts_all = schema_shortcuts + table_schemas
     seen = set()
     for table in tables:
@@ -64,7 +77,8 @@ def validate_existing(config):
             raise DemoError(f"Duplicate shortcut alias: {name}")
         seen.add(name)
         _text(table.get("purpose"), f"{name}.purpose", 1000)
-        if "schema" in table and table["schema"] not in schema_shortcuts_all + [config["deployment"]["schema"]]:
+        if (not direct and "schema" in table
+                and table["schema"] not in schema_shortcuts_all + [config["deployment"]["schema"]]):
             raise DemoError(f"{name}.schema must be deployment.schema or a listed shortcut schema")
     used = {table.get("schema") for table in tables}
     if any(schema not in used for schema in schema_shortcuts_all):
@@ -190,6 +204,12 @@ def operator_guide(config):
         "Shortcuts may target this same lakehouse (existing-lakehouse reuse), never the output schema "
         "or your own shortcut schemas. If so: " + SAME_LAKEHOUSE_WARNING + " Acknowledge this in the "
         "shortcuts approval note.\n" if uses_existing_lakehouse(config) else "")
+    direct_note = (
+        "DIRECT TABLES: no shortcuts are created. The approved tables are native tables in the reused "
+        "lakehouse under the schemas named in the intake (never deployment.schema). inspect-shortcuts "
+        "records them as direct bindings without listing shortcuts; confirm in the portal that each "
+        "table exists, then attest it with the direct_tables_identified check. " + DIRECT_TABLES_WARNING
+        + "\n" if uses_direct_tables(config) else "")
     return f"""# Existing-lakehouse demo run
 
 ## 1. Dedicated destination approval
@@ -217,7 +237,7 @@ Workspace roles or source write grants must not allow target mutation.
 If read-only access cannot be established, STOP{write_authority_clause}. Never test this by
 attempting a write. Do not edit descriptions, optimize/vacuum, merge, delete or otherwise
 write through shortcuts. No automated ACL changes or shortcut creation.
-{same_lakehouse_note}Approve/complete shortcuts with actual source-target mapping, destination IDs,
+{direct_note}{same_lakehouse_note}Approve/complete shortcuts with actual source-target mapping, destination IDs,
 SQL visibility and source permission references. Approve shortcuts, run
 inspect-shortcuts, and copy its inventory_sha256 and each actual target into the
 shortcuts evidence template. Inventory is machine evidence of paths only, not ACL
@@ -442,6 +462,16 @@ WRITE_AUTHORITY_WARNING = (
     "enforced by tooling (SELECT-only guards, no write probe, no writes through shortcut paths).")
 
 
+DIRECT_TABLES_WARNING = (
+    "WARNING: direct-table mode. No shortcuts are used; the assessed tables are the operator's own "
+    "lakehouse tables and the operator may hold write authority on them. Tooling performs reads only "
+    "(SELECT-only guards, no write probe); the accelerator writes only to deployment.schema.")
+
+
+def uses_direct_tables(config):
+    return bool(config.get("existing_data", {}).get("direct_tables", False))
+
+
 def same_lakehouse(bindings, wid, lid):
     return any(b["target"]["workspaceId"] == wid and b["target"]["itemId"] == lid for b in bindings)
 
@@ -534,6 +564,14 @@ def shortcut_bindings(config, resources, rows):
     return sorted(bindings, key=lambda row: row["table"])
 
 
+def direct_bindings(config, resources):
+    """Direct mode: approved tables are native tables of the reused lakehouse, not shortcuts."""
+    wid, lid = resources["workspace_id"], resources["lakehouse_id"]
+    return sorted(({"table": t["name"], "direct_table": True, "target": {
+        "workspaceId": wid, "itemId": lid, "path": f"Tables/{t['schema']}/{t['name']}"}}
+        for t in config["existing_data"]["tables"]), key=lambda row: row["table"])
+
+
 def inspect_shortcuts(root, client=None):
     from .config import existing_mode
     from .fabric import Client
@@ -546,13 +584,18 @@ def inspect_shortcuts(root, client=None):
     resources = state["resources"]
     wid, lid = resources["workspace_id"], resources["lakehouse_id"]
     client = client or Client(skill="onelake-catalog-cli")
-    rows = client.listing(f"/v1/workspaces/{wid}/items/{lid}/shortcuts")
-    bindings = shortcut_bindings(config, resources, rows)
+    if uses_direct_tables(config):
+        bindings = direct_bindings(config, resources)
+    else:
+        bindings = shortcut_bindings(config, resources, client.listing(
+            f"/v1/workspaces/{wid}/items/{lid}/shortcuts"))
     evidence = {"kind": "machine-shortcut-inventory", "observed_at": now(),
                 "destination": {"workspace_id": wid, "lakehouse_id": lid},
                 "bindings": bindings,
                 "permissions_verified": False, "sql_visibility_verified": False}
-    if same_lakehouse(bindings, wid, lid):
+    if uses_direct_tables(config):
+        evidence["warning"] = DIRECT_TABLES_WARNING
+    elif same_lakehouse(bindings, wid, lid):
         evidence["warning"] = SAME_LAKEHOUSE_WARNING
     relative = f"evidence/shortcut-inventory-{uuid.uuid4().hex}.json"
     path = Path(root) / relative
@@ -563,7 +606,8 @@ def inspect_shortcuts(root, client=None):
     audit(root, state, "inspect-shortcuts", "shortcuts", evidence=relative)
     result = {**evidence, "inventory_sha256": resources["shortcut_inventory"]["sha256"],
               "next": "Review targets and effective permissions, then complete shortcuts with owner evidence"}
-    warnings = [w for w, on in ((WRITE_AUTHORITY_WARNING, allows_write_authority(config)),
+    warnings = [w for w, on in ((DIRECT_TABLES_WARNING, uses_direct_tables(config)),
+                                (WRITE_AUTHORITY_WARNING, allows_write_authority(config)),
                                 (SAME_LAKEHOUSE_WARNING, same_lakehouse(bindings, wid, lid))) if on]
     if warnings:
         result["warning"] = " ".join(warnings)

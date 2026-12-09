@@ -161,6 +161,9 @@ REQUIRED_CHECKS = {
 
 def required_checks(config, gate):
     checks = REQUIRED_CHECKS[gate]
+    if gate == "shortcuts" and config.get("existing_data", {}).get("direct_tables"):
+        checks = ["direct_tables_identified" if key == "manual_shortcuts_created" else key
+                  for key in checks]
     if gate == "shortcuts" and config.get("existing_data", {}).get("allow_source_write_authority"):
         return ["source_access_reviewed" if key == "source_read_only_verified" else key for key in checks]
     return checks

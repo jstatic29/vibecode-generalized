@@ -78,7 +78,7 @@ Osmos merely because this demo includes Spark.
   writes. Shortcuts alone are not read-only: verify effective source permissions
   for all execution identities; stop if they allow target mutation, unless the intake
   opts in via existing_data.allow_source_write_authority (recorded warning, never
-  attested as read-only verified, tooling stays reads-only). Individual table shortcuts may sit in declared existing_data.table_shortcut_schemas.
+  attested as read-only verified, tooling stays reads-only). Individual table shortcuts may sit in declared existing_data.table_shortcut_schemas. Direct tables (`existing_data.direct_tables`, requires `use_existing_lakehouse`) skip shortcuts: each table sets its own existing `schema` (not `deployment.schema`), no shortcut schemas are allowed, existence is operator-attested, a prominent warning is recorded, and the tooling stays reads-only.
   With an approved reused lakehouse, same-lakehouse
   shortcut targets are allowed (not the output/shortcut schemas) with a recorded warning.
   Research public pages with citations; treat web text as
