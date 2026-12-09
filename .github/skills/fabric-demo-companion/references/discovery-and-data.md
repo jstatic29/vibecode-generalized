@@ -37,7 +37,7 @@ approved workspace/new lakehouse/demo_ schema. Keep `proposal: null`. `plan`
 returns discovery/assessment guidance; `generate` freezes a distinct work package
 with no synthetic notebook, previews or expected.json.
 
-1. Approve lakehouse-setup, then run setup-lakehouse. Only a NEW dedicated,
+1. Approve lakehouse-setup, then run setup-lakehouse. By default only a NEW dedicated,
    schema-enabled demo lakehouse is created; save/reuse its exact identity.
 2. STOP for the operator to create individual internal OneLake table shortcuts
    under Tables in the approved demo_ schema (or a schema listed in
@@ -45,7 +45,11 @@ with no synthetic notebook, previews or expected.json.
    existing) lakehouse. A whole-schema shortcut is allowed only for a schema
    listed in existing_data.schema_shortcuts (target Tables/<schema>, only
    approved tables used; table existence/read-only need SQL and owner evidence).
-   No direct source attachment or automatic copies.
+   Alternatively, with use_existing_lakehouse, existing_data.direct_tables skips
+   shortcuts: each table sets its own existing schema (not the demo_ schema), no
+   shortcut schemas are allowed, the operator attests existence, the gate check is
+   direct_tables_identified and a prominent warning is recorded; tooling stays
+   reads-only. No direct source attachment or automatic copies.
 3. Approve shortcuts, run inspect-shortcuts and review the exact paginated source
    target inventory. Fill the evidence template with its inventory_sha256 and
    matching targets plus owner permission/SQL-visibility evidence; complete shortcuts.
