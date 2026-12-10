@@ -64,9 +64,9 @@ Reject invalid combinations before generating; changes need a new run.
    shortcut schemas are allowed, the operator attests existence, the gate check is
    direct_tables_identified and a prominent warning is recorded; tooling stays
    reads-only. No direct source attachment or automatic copies.
-3. Approve shortcuts, run inspect-shortcuts and review the exact paginated source
+3. Approve source-tables, run inspect-shortcuts and review the exact paginated source
    target inventory. Fill the evidence template with its inventory_sha256 and
-   matching targets plus owner permission/SQL-visibility evidence; complete shortcuts.
+   matching targets plus owner permission/SQL-visibility evidence; complete source-tables (`shortcuts` remains an accepted alias for older runs). Per-binding evidence uses `access_type` (shortcut or direct_table) and `read_only_status` (verified, not_verified, write_present); the last two are recorded conditions, never read-only evidence. Mirrored sources are not supported.
 4. Approve data-readiness BEFORE metadata or aggregate assessment. Load current
    OneLake and SQL specialist guidance. Discover columns/types, grains, keys and
    duplicates/nulls, relationships/orphans, date coverage/roles, units and sensitivity.

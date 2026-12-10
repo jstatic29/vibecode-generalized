@@ -37,7 +37,7 @@ approval or provide additional deployment adapters.
   For existing data the accepted data-readiness assessment replaces deterministic
   expectations: actual grains/keys, approved mappings and timestamped baselines.
 - Select synthetic (default) or existing-lakehouse mode before generation. Existing
-  mode requires lakehouse-setup -> shortcuts -> data-readiness before story/design
+  mode requires lakehouse-setup -> source-tables (legacy alias: shortcuts) -> data-readiness before story/design
   and common downstream gates. Never run synthetic notebooks/deploy-data there.
   Stop for the operator to create individual table shortcuts (in deployment.schema or
   listed existing_data.table_shortcut_schemas; or listed

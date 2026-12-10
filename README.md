@@ -260,9 +260,9 @@ python -m demo_accelerator generate existing-intake.json --run-dir .demo-runs\ex
 python -m demo_accelerator approve --run-dir .demo-runs\existing-001 --gate lakehouse-setup --note "Approved creation of this new dedicated demo lakehouse"
 python -m demo_accelerator setup-lakehouse --run-dir .demo-runs\existing-001
 # STOP: operator creates individual table shortcuts in the returned lakehouse's demo_ schema.
-python -m demo_accelerator approve --run-dir .demo-runs\existing-001 --gate shortcuts --note "Manual shortcuts ready for inventory and source-permission review"
+python -m demo_accelerator approve --run-dir .demo-runs\existing-001 --gate source-tables --note "Manual shortcuts ready for inventory and source-permission review"
 python -m demo_accelerator inspect-shortcuts --run-dir .demo-runs\existing-001
-python -m demo_accelerator evidence-template --run-dir .demo-runs\existing-001 --gate shortcuts
+python -m demo_accelerator evidence-template --run-dir .demo-runs\existing-001 --gate source-tables
 ```
 
 In the new intake, keep `proposal: null` and fill, for example:
@@ -290,7 +290,7 @@ supported; whole-schema shortcuts are not part of this flow.
 
 Save the evidence template outside the run, fill the exact targets and
 `inventory_sha256` from inventory readback plus owner permission/SQL-visibility
-evidence, then `complete --gate shortcuts --evidence <file>`. Inventory readback
+evidence, then `complete --gate source-tables --evidence <file>`. Inventory readback
 does **not** prove effective ACLs; permission verification remains an explicit
 owner attestation, without a write probe.
 
@@ -437,7 +437,7 @@ actual SQL session identity rather than assuming either sign-in switches both.
 
 The existing-data gate order is:
 
-**lakehouse-setup -> shortcuts -> data-readiness -> story -> design -> fabric-iq ->
+**lakehouse-setup -> source-tables -> data-readiness -> story -> design -> fabric-iq ->
 optional semantic-model -> optional planning -> optional app -> rehearsal**.
 
 Read `OPERATOR.md`, `source-contract.json`, `assessment-metadata.sql` and

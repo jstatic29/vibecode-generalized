@@ -139,7 +139,7 @@ def plan(config):
         ],
         "sequence": ["approve lakehouse-setup", "setup-lakehouse creates a dedicated lakehouse",
                      "operator manually creates individual table shortcuts",
-                     "complete shortcuts gate with effective read-only permission evidence",
+                     "complete source-tables gate with effective read-only permission evidence",
                      "approve data-readiness before metadata/aggregate assessment",
                      "approve story/design from assessed model", "continue specialist IQ/model/app phases"],
         "safety": "Shortcuts are not a read-only security boundary. Verify effective source permissions "
@@ -268,8 +268,8 @@ Workspace roles or source write grants must not allow target mutation.
 If read-only access cannot be established, STOP{write_authority_clause}. Never test this by
 attempting a write. Do not edit descriptions, optimize/vacuum, merge, delete or otherwise
 write through shortcuts. No automated ACL changes or shortcut creation.
-{direct_note}{same_lakehouse_note}Approve/complete shortcuts with actual source-target mapping, destination IDs,
-SQL visibility and source permission references. Approve shortcuts, run
+{direct_note}{same_lakehouse_note}Approve/complete the source-tables gate (legacy name: shortcuts) with actual source-target mapping, destination IDs,
+SQL visibility and source permission references. Approve source-tables, run
 inspect-shortcuts, and copy its inventory_sha256 and each actual target into the
 shortcuts evidence template. Inventory is machine evidence of paths only, not ACL
 verification. No assessment before this stop gate.
@@ -325,14 +325,30 @@ attestation, not automatic source verification. Local tests are not Fabric valid
 """
 
 
+ACCESS_TYPES = ("shortcut", "direct_table")
+READ_ONLY_STATUSES = ("verified", "not_verified", "write_present")
+
+
+def binding_status(row):
+    """Read-only status of a binding, accepting the legacy boolean fields."""
+    if "read_only_status" in row:
+        return row["read_only_status"]
+    if row.get("read_only_verified") is True:
+        return "verified"
+    return "write_present" if row.get("write_authority_present") is True else "not_verified"
+
+
 def evidence_fields(config, gate):
+    from .state import is_source_gate
+
     names = [t["name"] for t in config["existing_data"]["tables"]]
     target = {"workspace_id": None, "lakehouse_id": None}
-    if gate == "shortcuts":
-        extra = {"write_authority_present": False} if allows_write_authority(config) else {}
+    if is_source_gate(gate):
+        access = "direct_table" if uses_direct_tables(config) else "shortcut"
         return {"destination": target, "bindings": [
-            {"table": name, "source_reference": "", "permission_reference": "",
-             "target": None, "read_only_verified": False, **extra} for name in names]}
+            {"table": name, "access_type": access, "source_reference": "",
+             "permission_reference": "", "target": None, "read_only_status": "not_verified"}
+            for name in names]}
     if gate == "data-readiness":
         return {"destination": target, "assessment": {
             "observed_at": None, "business_question": "", "sensitivity_and_disclosure": "",
@@ -347,17 +363,19 @@ def evidence_fields(config, gate):
 
 
 def validate_evidence(config, state, gate, report, root):
-    if gate not in {"shortcuts", "data-readiness"}:
+    from .state import is_source_gate
+
+    if not is_source_gate(gate) and gate != "data-readiness":
         return
     _keys(report, ["config_hash", "notes", "references", "checks", "kind", "recorded_at",
-                   "destination"] + (["bindings", "inventory_sha256"] if gate == "shortcuts"
+                   "destination"] + (["bindings", "inventory_sha256"] if is_source_gate(gate)
                                     else ["assessment"]), f"{gate} evidence")
     expected_target = {"workspace_id": state["resources"].get("workspace_id"),
                        "lakehouse_id": state["resources"].get("lakehouse_id")}
     if not all(expected_target.values()) or report.get("destination") != expected_target:
         raise DemoError("Evidence destination must match this run's created demo lakehouse")
     names = {t["name"] for t in config["existing_data"]["tables"]}
-    if gate == "shortcuts":
+    if is_source_gate(gate):
         inventory = state["resources"].get("shortcut_inventory")
         if not inventory or report.get("inventory_sha256") != inventory["sha256"]:
             raise DemoError("Run inspect-shortcuts and bind this report to its inventory_sha256")
@@ -371,19 +389,35 @@ def validate_evidence(config, state, gate, report, root):
             raise DemoError("Shortcut bindings must exactly cover approved table aliases")
         for row in rows:
             _keys(row, ["table", "source_reference", "permission_reference", "target",
-                        "read_only_verified", "write_authority_present"], "shortcut binding")
+                        "access_type", "read_only_status",
+                        "read_only_verified", "write_authority_present"], "source binding")
+            expected_access = "direct_table" if uses_direct_tables(config) else "shortcut"
+            if "access_type" in row and row["access_type"] != expected_access:
+                raise DemoError(f"Binding access_type must be {expected_access!r} for this run "
+                                f"(supported: {', '.join(ACCESS_TYPES)}; mirrored sources are not "
+                                "supported by the inventory)")
+            if ("read_only_status" in row
+                    and row["read_only_status"] not in READ_ONLY_STATUSES):
+                raise DemoError("read_only_status must be one of " + ", ".join(READ_ONLY_STATUSES))
+            if "read_only_status" in row and ("read_only_verified" in row
+                                              or "write_authority_present" in row):
+                raise DemoError("Use read_only_status or the legacy booleans, not both")
             if row.get("target") != targets[row["table"]]:
                 raise DemoError("Binding target must exactly match the inspected OneLake target")
             for field in ("source_reference", "permission_reference"):
                 _text(row.get(field), f"binding.{field}", 2000)
-            if row.get("read_only_verified") is not True:
-                if not (allows_write_authority(config) and row.get("read_only_verified") is False
-                        and row.get("write_authority_present") is True):
-                    raise DemoError("Every binding needs effective read-only permission verification"
-                                    " (or, only with existing_data.allow_source_write_authority, "
-                                    "read_only_verified false and write_authority_present true)")
-            elif row.get("write_authority_present") is True:
+            status = binding_status(row)
+            if "read_only_status" not in row and (
+                    status == "verified" and row.get("write_authority_present") is True):
                 raise DemoError("A binding cannot be both read-only verified and write-authority present")
+            if status == "verified":
+                continue
+            if not allows_write_authority(config) or (
+                    "read_only_status" not in row and status != "write_present"):
+                raise DemoError("Every binding needs effective read-only permission verification"
+                                " (or, only with existing_data.allow_source_write_authority, "
+                                "read_only_status write_present or not_verified; the condition is "
+                                "recorded as a warning and is never read-only evidence)")
         return
     assessment = report.get("assessment")
     if not isinstance(assessment, dict):
@@ -606,12 +640,12 @@ def direct_bindings(config, resources):
 def inspect_shortcuts(root, client=None):
     from .config import existing_mode
     from .fabric import Client
-    from .state import audit, now, read, require_gate, save
+    from .state import audit, now, read, require_gate, save, source_gate
 
     config, state = read(root)
     if not existing_mode(config):
         raise DemoError("inspect-shortcuts requires existing-lakehouse mode")
-    require_gate(state, "shortcuts", approved=True)
+    require_gate(state, source_gate(state), approved=True)
     resources = state["resources"]
     wid, lid = resources["workspace_id"], resources["lakehouse_id"]
     client = client or Client(skill="onelake-catalog-cli")
@@ -634,9 +668,9 @@ def inspect_shortcuts(root, client=None):
     save(path, evidence)
     resources["shortcut_inventory"] = {
         "evidence": relative, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-    audit(root, state, "inspect-shortcuts", "shortcuts", evidence=relative)
+    audit(root, state, "inspect-shortcuts", source_gate(state), evidence=relative)
     result = {**evidence, "inventory_sha256": resources["shortcut_inventory"]["sha256"],
-              "next": "Review targets and effective permissions, then complete shortcuts with owner evidence"}
+              "next": "Review targets and effective permissions, then complete source-tables with owner evidence"}
     warnings = [w for w, on in ((DIRECT_TABLES_WARNING, uses_direct_tables(config)),
                                 (WRITE_AUTHORITY_WARNING, allows_write_authority(config)),
                                 (SAME_LAKEHOUSE_WARNING, same_lakehouse(bindings, wid, lid))) if on]

@@ -54,8 +54,27 @@ def manifest(root):
     }
 
 
+SOURCE_GATE = "source-tables"
+LEGACY_SOURCE_GATE = "shortcuts"
+
+
+def is_source_gate(gate):
+    return gate in (SOURCE_GATE, LEGACY_SOURCE_GATE)
+
+
+def source_gate(state):
+    """New runs use source-tables; runs generated earlier keep the legacy shortcuts name."""
+    return SOURCE_GATE if SOURCE_GATE in state["gates"] else LEGACY_SOURCE_GATE
+
+
+def resolve_gate(state, gate):
+    if is_source_gate(gate) and gate not in state["gates"]:
+        return source_gate(state)
+    return gate
+
+
 def initialize(root, config):
-    gates = (["lakehouse-setup", "shortcuts", "data-readiness", "story", "design", "fabric-iq"]
+    gates = (["lakehouse-setup", SOURCE_GATE, "data-readiness", "story", "design", "fabric-iq"]
              if existing_mode(config) else ["story", "design", "data-build", "fabric-iq"])
     if config["features"]["semantic_model"]:
         gates.append("semantic-model")
@@ -121,6 +140,7 @@ def audit(root, state, action, gate, **details):
 
 def approve(root, gate, note):
     config, state = read(root)
+    gate = resolve_gate(state, gate)
     require_gate(state, gate)
     if state["gates"][gate]["status"] != "pending":
         raise DemoError(f"{gate} is already {state['gates'][gate]['status']}")
@@ -139,8 +159,8 @@ def approve(root, gate, note):
 
 
 REQUIRED_CHECKS = {
-    "shortcuts": ["manual_shortcuts_created", "targets_reviewed", "source_read_only_verified",
-                  "runtime_identities_reviewed", "sql_tables_visible"],
+    "source-tables": ["manual_shortcuts_created", "targets_reviewed", "source_read_only_verified",
+                      "runtime_identities_reviewed", "sql_tables_visible"],
     "data-readiness": ["scope_and_scan_budget_respected", "schema_and_grains_verified",
                        "keys_and_relationships_verified", "dates_and_units_verified",
                        "sensitivity_and_disclosure_approved", "metric_mappings_approved",
@@ -159,6 +179,7 @@ REQUIRED_CHECKS = {
 }
 
 
+REQUIRED_CHECKS["shortcuts"] = REQUIRED_CHECKS["source-tables"]
 GRAPH_CHECKS = ("graph_properties_and_edges", "graph_sql_parity")
 
 
@@ -170,16 +191,17 @@ def required_checks(config, gate, report=None):
     checks = REQUIRED_CHECKS[gate]
     if gate == "fabric-iq" and graph_skipped(report):
         checks = [key for key in checks if key not in GRAPH_CHECKS]
-    if gate == "shortcuts" and config.get("existing_data", {}).get("direct_tables"):
+    if is_source_gate(gate) and config.get("existing_data", {}).get("direct_tables"):
         checks = ["direct_tables_identified" if key == "manual_shortcuts_created" else key
                   for key in checks]
-    if gate == "shortcuts" and config.get("existing_data", {}).get("allow_source_write_authority"):
+    if is_source_gate(gate) and config.get("existing_data", {}).get("allow_source_write_authority"):
         return ["source_access_reviewed" if key == "source_read_only_verified" else key for key in checks]
     return checks
 
 
 def complete(root, gate, report):
     config, state = read(root)
+    gate = resolve_gate(state, gate)
     require_gate(state, gate, approved=True)
     if gate == "data-build":
         raise DemoError("data-build can only complete from a successful durable notebook job")
@@ -213,9 +235,15 @@ def complete(root, gate, report):
     evidence = {"kind": "operator-attestation", "recorded_at": now(), **report}
     # Caller cannot disguise an attestation as an automated verification.
     evidence["kind"] = "operator-attestation"
-    if gate == "shortcuts" and any(b.get("write_authority_present") for b in report.get("bindings", [])):
-        evidence["source_access"] = ("write authority present, reads-only enforced by tooling; "
-                                     "NOT read-only verified")
+    if is_source_gate(gate):
+        from .existing_data import binding_status
+        statuses = {binding_status(b) for b in report.get("bindings", [])}
+        if "write_present" in statuses:
+            evidence["source_access"] = ("write authority present, reads-only enforced by tooling; "
+                                         "NOT read-only verified")
+        elif "not_verified" in statuses:
+            evidence["source_access"] = ("read-only NOT verified, reads-only enforced by tooling; "
+                                         "operator accepted the condition")
     if gate == "fabric-iq" and graph_skipped(report):
         evidence["graph_status"] = "skipped; graph unverified (graph-backed answers are not accepted)"
     relative = f"evidence/{gate}.json"

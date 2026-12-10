@@ -10,7 +10,8 @@ from .artifacts import generate, scenario_contract
 from .config import DemoError, SCENARIOS, brief, example, existing_mode, load
 from .discovery import research_brief
 from .fabric import Client, deploy_data, preflight
-from .state import REQUIRED_CHECKS, required_checks, approve, complete, initialize, locked, read
+from .state import (REQUIRED_CHECKS, required_checks, approve, complete, initialize, is_source_gate,
+                    locked, read, resolve_gate)
 
 
 def parser():
@@ -169,6 +170,7 @@ def execute(args):
                 return approve_plan(args.run_dir, plan, args.note)
             return run(args.run_dir, plan=plan)
         if args.command == "evidence-template":
+            args.gate = resolve_gate(state, args.gate)
             if args.gate not in state["gates"] or args.gate not in REQUIRED_CHECKS:
                 raise DemoError("Unknown, disabled or machine-only gate")
             extra = {}
@@ -178,7 +180,7 @@ def execute(args):
                 if "destination" in extra:
                     extra["destination"] = {key: state["resources"].get(key)
                                             for key in extra["destination"]}
-                if args.gate == "shortcuts":
+                if is_source_gate(args.gate):
                     extra["inventory_sha256"] = state["resources"].get(
                         "shortcut_inventory", {}).get("sha256")
             return {"config_hash": state["config_hash"], "notes": "", **extra,

@@ -71,7 +71,7 @@ class SqlRunnerTests(unittest.TestCase):
             "destination": {"workspace_id": WORKSPACE, "lakehouse_id": LAKEHOUSE},
         }
         for binding, observed in zip(report["bindings"], inventory["bindings"]):
-            binding.update(target=observed["target"], read_only_verified=True,
+            binding.update(target=observed["target"], read_only_status="verified",
                            source_reference="inventory", permission_reference="owner-review")
         complete(self.root, "shortcuts", report)
         self.plan = {

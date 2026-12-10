@@ -206,7 +206,7 @@ class ExistingRunTests(unittest.TestCase):
         report = self.report("shortcuts")
         report["inventory_sha256"] = inventory["inventory_sha256"]
         for binding, observed in zip(report["bindings"], inventory["bindings"]):
-            binding.update(target=observed["target"], read_only_verified=True,
+            binding.update(target=observed["target"], read_only_status="verified",
                            source_reference="Owner-approved source table",
                            permission_reference="Effective source permissions reviewed without writes")
         return report
@@ -245,7 +245,7 @@ class ExistingRunTests(unittest.TestCase):
 
     def test_gate_order_and_machine_only_setup(self):
         self.assertEqual(list(read(self.root)[1]["gates"])[:6],
-                         ["lakehouse-setup", "shortcuts", "data-readiness", "story", "design", "fabric-iq"])
+                         ["lakehouse-setup", "source-tables", "data-readiness", "story", "design", "fabric-iq"])
         with self.assertRaisesRegex(DemoError, "prerequisite"):
             approve(self.root, "data-readiness", "Not allowed yet")
         approve(self.root, "lakehouse-setup", "Create approved")
@@ -306,7 +306,7 @@ class ExistingRunTests(unittest.TestCase):
         })
         setup_lakehouse(self.root, 0, self.client)
         self.assertEqual(len(self.client.posts), 1)
-        self.assertEqual(read(self.root)[1]["gates"]["shortcuts"]["status"], "pending")
+        self.assertEqual(read(self.root)[1]["gates"]["source-tables"]["status"], "pending")
         self.client.items = []
         with self.assertRaisesRegex(DemoError, "missing"):
             setup_lakehouse(self.root, 0, self.client)
@@ -479,7 +479,9 @@ class ExistingRunTests(unittest.TestCase):
         report = self.shortcuts_report()
         for edit in (
             lambda r: r.update(inventory_sha256="wrong"),
-            lambda r: r["bindings"][0].update(read_only_verified=False),
+            lambda r: r["bindings"][0].update(read_only_status="not_verified"),
+            lambda r: r["bindings"][0].update(read_only_status="bogus"),
+            lambda r: r["bindings"][0].update(access_type="direct_table"),
             lambda r: r["bindings"][0].update(permission_reference=""),
             lambda r: r["bindings"][0].update(target={"path": "changed"}),
             lambda r: r["bindings"][0].update(table=[]),
@@ -491,10 +493,10 @@ class ExistingRunTests(unittest.TestCase):
                 complete(self.root, "shortcuts", invalid)
         complete(self.root, "shortcuts", report)
         state = read(self.root)[1]
-        self.assertEqual(state["gates"]["shortcuts"]["status"], "complete")
+        self.assertEqual(state["gates"]["source-tables"]["status"], "complete")
         with self.assertRaises(DemoError):
             inspect_shortcuts(self.root, self.client)
-        evidence = json.loads((self.root / state["gates"]["shortcuts"]["evidence"]).read_text())
+        evidence = json.loads((self.root / state["gates"]["source-tables"]["evidence"]).read_text())
         self.assertEqual(evidence["kind"], "operator-attestation")
 
     def test_fabric_iq_graph_skip_is_waived_but_never_passed(self):
@@ -505,6 +507,23 @@ class ExistingRunTests(unittest.TestCase):
         self.assertEqual(set(full) - set(waived), {"graph_properties_and_edges", "graph_sql_parity"})
         self.assertIn("ontology_readback", waived)
         self.assertFalse(graph_skipped({"graph": "verified"}))
+
+    def test_legacy_gate_name_and_boolean_evidence_still_resolve(self):
+        from demo_accelerator.existing_data import binding_status
+        from demo_accelerator.state import resolve_gate, source_gate
+        self.assertEqual(resolve_gate({"gates": {"shortcuts": {}}}, "source-tables"), "shortcuts")
+        self.assertEqual(source_gate({"gates": {"shortcuts": {}}}), "shortcuts")
+        self.assertEqual(resolve_gate(read(self.root)[1], "shortcuts"), "source-tables")
+        self.assertEqual(binding_status({"read_only_verified": True}), "verified")
+        self.assertEqual(binding_status({"read_only_verified": False, "write_authority_present": True}),
+                         "write_present")
+        self.assertEqual(binding_status({"read_only_verified": False}), "not_verified")
+
+    def test_not_verified_needs_opt_in_and_is_recorded_as_condition(self):
+        report = self.shortcuts_report()
+        report["bindings"][0]["read_only_status"] = "not_verified"
+        with self.assertRaisesRegex(DemoError, "read-only permission verification"):
+            complete(self.root, "source-tables", report)
 
     def test_access_plan_summarizes_selected_options(self):
         from demo_accelerator.existing_data import access_plan
@@ -557,7 +576,7 @@ class ExistingRunTests(unittest.TestCase):
     def test_write_authority_requires_opt_in_and_is_never_recorded_as_read_only(self):
         report = self.shortcuts_report()
         for binding in report["bindings"]:
-            binding.update(read_only_verified=False, write_authority_present=True)
+            binding.update(read_only_status="write_present")
         with self.assertRaisesRegex(DemoError, "read-only permission verification"):
             complete(self.root, "shortcuts", copy.deepcopy(report))
 
@@ -587,10 +606,10 @@ class ExistingRunTests(unittest.TestCase):
             evidence["checks"]["source_access_reviewed"] = True
             both = copy.deepcopy(evidence)
             both["bindings"][0]["read_only_verified"] = True
-            with self.assertRaisesRegex(DemoError, "both"):
+            with self.assertRaisesRegex(DemoError, "not both"):
                 complete(root, "shortcuts", both)
             complete(root, "shortcuts", evidence)
-            saved = json.loads((root / read(root)[1]["gates"]["shortcuts"]["evidence"]).read_text())
+            saved = json.loads((root / read(root)[1]["gates"]["source-tables"]["evidence"]).read_text())
             self.assertIn("NOT read-only verified", saved["source_access"])
 
     def test_inventory_evidence_is_tamper_checked(self):

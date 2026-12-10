@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .config import DemoError, _keys, _text, digest, existing_mode, table_schema
 from .fabric import Client
-from .state import audit, now, read, require_gate, save
+from .state import audit, now, read, require_gate, save, source_gate
 
 
 IDENTITY_SQL = (
@@ -62,7 +62,7 @@ def context(root, assessment=False):
     config, state = read(root)
     if not existing_mode(config):
         raise DemoError("SQL runner requires existing-lakehouse mode")
-    if state["gates"]["shortcuts"]["status"] != "complete":
+    if state["gates"][source_gate(state)]["status"] != "complete":
         raise DemoError("Complete shortcuts and source-read-only identity review first")
     if assessment:
         require_gate(state, "data-readiness", approved=True)
