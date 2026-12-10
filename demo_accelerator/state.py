@@ -159,8 +159,17 @@ REQUIRED_CHECKS = {
 }
 
 
-def required_checks(config, gate):
+GRAPH_CHECKS = ("graph_properties_and_edges", "graph_sql_parity")
+
+
+def graph_skipped(report):
+    return isinstance(report, dict) and report.get("graph") == "skipped"
+
+
+def required_checks(config, gate, report=None):
     checks = REQUIRED_CHECKS[gate]
+    if gate == "fabric-iq" and graph_skipped(report):
+        checks = [key for key in checks if key not in GRAPH_CHECKS]
     if gate == "shortcuts" and config.get("existing_data", {}).get("direct_tables"):
         checks = ["direct_tables_identified" if key == "manual_shortcuts_created" else key
                   for key in checks]
@@ -179,7 +188,15 @@ def complete(root, gate, report):
     checks = report.get("checks", {})
     if not isinstance(checks, dict):
         raise DemoError("Evidence checks must be an object")
-    missing = [key for key in required_checks(config, gate) if checks.get(key) is not True]
+    if gate == "fabric-iq" and graph_skipped(report):
+        if not isinstance(report.get("graph_skip_reason"), str) or not report["graph_skip_reason"].strip():
+            raise DemoError("Skipping the graph needs a nonempty graph_skip_reason")
+        claimed = [key for key in GRAPH_CHECKS if checks.get(key) is True]
+        if claimed:
+            raise DemoError("Graph is skipped; do not claim graph checks passed: " + ", ".join(claimed))
+    elif gate == "fabric-iq" and report.get("graph") not in (None, "verified"):
+        raise DemoError("graph must be omitted, \"verified\" or \"skipped\"")
+    missing = [key for key in required_checks(config, gate, report) if checks.get(key) is not True]
     if missing:
         raise DemoError(f"Missing successful checks: {', '.join(missing)}")
     if report.get("config_hash") != state["config_hash"]:
@@ -199,6 +216,8 @@ def complete(root, gate, report):
     if gate == "shortcuts" and any(b.get("write_authority_present") for b in report.get("bindings", [])):
         evidence["source_access"] = ("write authority present, reads-only enforced by tooling; "
                                      "NOT read-only verified")
+    if gate == "fabric-iq" and graph_skipped(report):
+        evidence["graph_status"] = "skipped; graph unverified (graph-backed answers are not accepted)"
     relative = f"evidence/{gate}.json"
     target = Path(root) / relative
     target.parent.mkdir(exist_ok=True)

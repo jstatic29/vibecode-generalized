@@ -56,6 +56,38 @@ for the observed expression and partition structure. Confirm graph eligibility. 
 definition writes can remove repairs, so repeat inspection after each final
 write. Do not use Ontology Agent to bypass it.
 
+## Timing, existing ontologies and the experimental public-API route
+
+Ontology create and readback may start once `story` and `design` are complete
+(the `fabric-iq` gate follows `design`). Keep four separate approvals: the
+definition write, portal verification, materialization and graph acceptance.
+
+Before any create, list ontologies in the workspace. If one has a similar name,
+stop and ask the operator whether to review it, update it or create a new one
+under a different name. Never overwrite it.
+
+When no generation-2 ontology skill is installed and the sponsor approves a
+reviewed public-API route, use `POST /v1/workspaces/{ws}/ontologies`, then
+`.../updateDefinition`, polling the long-running operation, with the owning
+skill's `x-ms-fabric-skill` header on every call. **Experimental; observed
+2026-12 in one existing-data pilot and verified only by readback.** The installed
+legacy `ontology-cli` is V1-only and is not a substitute. Recheck current docs.
+Observed generation-2 definition: parts `.platform`, `database.tmdl`,
+`model.tmdl`, `namespaces/default.tmdl`, `expressions.tmdl`, `tables/`,
+`entities/`, `relationships.tmdl`, `entityRelationships.tmdl` and `rules/`; the
+SQL endpoint expression is `Sql.Database(host, endpointItemId)`; each table
+partition carried eight `ONT_` annotations; names with spaces map through
+`sourceColumn`. Readback matched the sent parts exactly apart from lineage tags.
+This describes one observation, not a stable contract.
+
+## Skipping the graph
+
+The operator may skip graph materialization. Record `graph: "skipped"` with a
+reason in the `fabric-iq` evidence; the toolkit then waives only
+`graph_properties_and_edges` and `graph_sql_parity` and stamps the evidence
+"graph unverified". A skipped graph is never reported as passed: graph-backed
+answers and traversal claims stay unverified, and the other checks still apply.
+
 ## Materialization acceptance
 
 Obtain applicable approval, then guide native materialization/refresh where
@@ -146,6 +178,17 @@ Preserve this publishing instruction exactly on both publications:
 
 M365 listing is a separate approved operation; ordinary publishing does not
 establish it. Sharing an agent does not grant source permissions.
+
+## Ontology-only agent (disclosed variant)
+
+With explicit operator approval, an agent may use only an ontology source
+instead of the SQL-first two-publication sequence. Disclose that SQL few-shot
+examples cannot attach to an ontology source, so answers rest on ontology context
+alone. Use the portal route (**Sources -> Add sources -> Add an ontology**) as the
+fallback; do not retry the blocked datasource-create route
+(`OntologyAddAsDataSourceBlocked`) or guess a private endpoint. Any claim that the
+ontology was consulted needs trace evidence. Preserve the output-as-is note on
+every publication. Stop and report if the route is unsupported.
 
 ## Runtime acceptance and resumption
 

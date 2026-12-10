@@ -497,6 +497,15 @@ class ExistingRunTests(unittest.TestCase):
         evidence = json.loads((self.root / state["gates"]["shortcuts"]["evidence"]).read_text())
         self.assertEqual(evidence["kind"], "operator-attestation")
 
+    def test_fabric_iq_graph_skip_is_waived_but_never_passed(self):
+        from demo_accelerator.state import required_checks, graph_skipped
+        config = intake()
+        full = required_checks(config, "fabric-iq")
+        waived = required_checks(config, "fabric-iq", {"graph": "skipped"})
+        self.assertEqual(set(full) - set(waived), {"graph_properties_and_edges", "graph_sql_parity"})
+        self.assertIn("ontology_readback", waived)
+        self.assertFalse(graph_skipped({"graph": "verified"}))
+
     def test_access_plan_summarizes_selected_options(self):
         from demo_accelerator.existing_data import access_plan
         config = intake()
@@ -621,6 +630,18 @@ class ExistingRunTests(unittest.TestCase):
         complete(self.root, "design", self.report("design"))
         approve(self.root, "fabric-iq", "Proceed using assessed mappings")
         self.assertEqual(len(self.client.posts), 1)
+        iq = self.report("fabric-iq")
+        iq["graph"] = "skipped"
+        with self.assertRaisesRegex(DemoError, "graph_skip_reason"):
+            complete(self.root, "fabric-iq", copy.deepcopy(iq))
+        iq["graph_skip_reason"] = "Operator skipped graph materialization"
+        iq["checks"]["graph_sql_parity"] = True
+        with self.assertRaisesRegex(DemoError, "do not claim"):
+            complete(self.root, "fabric-iq", copy.deepcopy(iq))
+        iq["checks"].pop("graph_sql_parity"); iq["checks"].pop("graph_properties_and_edges")
+        complete(self.root, "fabric-iq", iq)
+        saved = json.loads((self.root / "evidence" / "fabric-iq.json").read_text())
+        self.assertIn("graph unverified", saved["graph_status"])
 
 
 if __name__ == "__main__":
