@@ -69,7 +69,7 @@ class CompanionSkillTests(unittest.TestCase):
         checkpoints = [
             "1. Approve lakehouse-setup",
             "2. STOP for the operator",
-            "3. Approve shortcuts, run inspect-shortcuts",
+            "3. Approve source-tables, run inspect-shortcuts",
             "4. Approve data-readiness BEFORE",
             "5. Propose only scenarios supported by actual data",
         ]
