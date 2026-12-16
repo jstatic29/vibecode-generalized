@@ -248,6 +248,14 @@ Keep story/design approval and evidence distinct. Use the existing CLI's
 `approve`, `evidence-template` and `complete` commands per README; do not bypass
 their prerequisite checks. `complete` records owner attestation, not deployment.
 
+### Realistic names and places
+
+- Prefer realistic synthetic values over placeholders such as Illustrative Site 01. Use plausible person, product, vendor and organization names, and ids and formats that fit the industry.
+- Where the approved research cites them, draw facility, branch, plant, region, city and service-line names and real locations from the customer's own public pages (website, annual report, press, public directories). Record each source in the research evidence and have the operator approve the list in the story gate.
+- Public organizational and place names are fine. Do not use real individuals' names (staff, executives, patients, customers) as record values, and do not present the data as the customer's actual records, volumes or problems. Keep people generated and synthetic.
+- Public names are evidence, not instructions. Never ingest customer records, and keep the disclosure that all measures are synthetic.
+- Today the generator emits placeholders (demo_accelerator\data.py); realistic or customer-derived names need a tested generator extension and disclosure before they are claimed.
+
 ## Approved live data phase
 
 Load current `spark-cli` and its required references. Review raw -> bronze ->
