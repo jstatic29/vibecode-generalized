@@ -66,7 +66,6 @@ Other hosts/paths remain rejected; preserve the original Location as provenance.
   SHA-256 manifest and explicit omissions; keep originals and corrected revisions
   separate. Do not bundle credentials, native conversation events or unrelated
   scripts. An ignored directory does not enforce private access.
-- Matching final usage worksheet/report and unknown CU/timing values, not zeroes.
 - Evaluation output namespace/collision guard, dependency version, job versus
   interactive outcome and last-observed session owner/status. Unknown ownership
   must be resolved before further execution; shutdown/reruns need approval.

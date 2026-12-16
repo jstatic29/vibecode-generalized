@@ -528,7 +528,7 @@ Do not claim a SQL answer proves graph execution. Do not retry through capacity 
 Optional SDK evaluation writes result tables: see docs/data-agent-evaluation.md.
 Verify the SDK version, eval_result destination and both table collision checks
 before an approved run. Do not substitute interactive success for durable-job
-acceptance. Preserve session ownership and later CU measurement requirements.
+acceptance. Preserve session ownership.
 
 ## 5. Optional semantic model gate
 Enabled: {config['features']['semantic_model']}.

@@ -170,6 +170,6 @@ financial suite, refresh the graph or invoke the agent.
 
 In the handoff, state which checks actually ran, which remain unverified,
 outstanding continuations/unknown outcomes and the exact next approval/action.
-Use the [pilot report](pilot-report-template.md) to record the evidence references,
+Record the evidence references in the handoff,
 but retain the CLI's actual gate requirements: this runbook or a successful
 refresh does not complete the IQ gate or prove agent graph execution.
