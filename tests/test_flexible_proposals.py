@@ -205,6 +205,34 @@ class BlueprintTests(unittest.TestCase):
                 for forbidden in ("fact_event", "dim_region", "SdohRisk", "vw_demo_region_period"):
                     self.assertNotIn(forbidden, text)
 
+    def test_label_names_use_approved_list_and_validate_provenance(self):
+        def plant_gen(config):
+            return config["proposal"]["tables"][0]["columns"][1]["generator"]
+
+        config = utilities()
+        plants = ["Alder Creek Treatment Plant", "Ridgeview Water Plant", "Lakeshore Filtration Plant"]
+        plant_gen(config).clear()
+        plant_gen(config).update(kind="label", names=plants, name_origin="synthetic_realistic")
+        tables, _ = build_blueprint(config)
+        self.assertEqual([r["plant_label"] for r in tables["dim_plant"]], plants)
+        bad = [
+            dict(names=plants[:2], name_origin="synthetic_realistic"),
+            dict(names=[plants[0], plants[0].upper(), plants[2]], name_origin="synthetic_realistic"),
+            dict(names=plants),
+            dict(names=plants, name_origin="public_organization"),
+            dict(names=plants, name_origin="synthetic_realistic", prefix="X"),
+            dict(names=plants, name_origin="synthetic_realistic", citation="https://example.org"),
+            dict(prefix="X", name_origin="synthetic_realistic"),
+        ]
+        for extra in bad:
+            candidate = copy.deepcopy(config)
+            plant_gen(candidate).clear()
+            plant_gen(candidate).update(kind="label", **extra)
+            with self.assertRaises(DemoError, msg=str(extra)):
+                validate(candidate)
+        public = copy.deepcopy(config)
+        plant_gen(public).update(name_origin="public_organization", citation="Public facility list, example.org/plants")
+        validate(public)
     def test_raw_budget_counts_copies_and_governance(self):
         config = insurance()
         tables, expected = build_blueprint(config)

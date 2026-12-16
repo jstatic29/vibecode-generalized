@@ -95,7 +95,7 @@ and `columns`. Each column has a name, type, business description and generator:
 | `choice` | typed nonempty `values` | Any supported type |
 | `boolean` | `true_percent` from 0 to 100 | `boolean` |
 | `date` | Samples the configured date window | `date` |
-| `label` | Fictional `prefix`, followed by sequence | `string` |
+| `label` | Fictional `prefix`, followed by sequence, or an approved `names` list (one distinct value per row, with `name_origin` `synthetic_realistic` or `public_organization` plus a `citation` for public names) | `string` |
 | `reference` | `table`, `column` pointing to a same-typed declared unique key | Matching type |
 | `date_sequence` | `frequency`: `day` or `month`; rows must exactly cover the configured window | `date` |
 | `date_part` | earlier date `column`, `part`: `year`, `quarter`, `month`, `month_start` | `int64`, or `date` for month start |

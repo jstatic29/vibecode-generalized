@@ -176,7 +176,7 @@ def validate_proposal(config):
                     "choice": ["kind", "values", "mode"],
                     "boolean": ["kind", "true_percent"],
                     "date": ["kind"],
-                    "label": ["kind", "prefix"],
+                    "label": ["kind", "prefix", "names", "name_origin", "citation"],
                     "reference": ["kind", "table", "column", "mode", "stride"],
                     "date_sequence": ["kind", "frequency"],
                     "date_part": ["kind", "column", "part"],
@@ -216,7 +216,26 @@ def validate_proposal(config):
                 elif recipe == "label":
                     if kind != "string":
                         raise DemoError(f"{label}: label generator requires string type")
-                    _text(gen.get("prefix"), f"{label}.prefix", 200)
+                    if "names" in gen:
+                        names_list = gen["names"]
+                        if "prefix" in gen:
+                            raise DemoError(f"{label}: use either prefix or names, not both")
+                        if (not isinstance(names_list, list) or len(names_list) != n
+                                or not all(isinstance(v, str) and v.strip() and len(v) <= 200
+                                           for v in names_list)
+                                or len({v.casefold() for v in names_list}) != n):
+                            raise DemoError(f"{label}: names must be exactly {n} distinct nonempty strings, one per row")
+                        origin = gen.get("name_origin")
+                        if origin not in ("synthetic_realistic", "public_organization"):
+                            raise DemoError(f"{label}: name_origin must be synthetic_realistic or public_organization")
+                        if origin == "public_organization":
+                            _text(gen.get("citation"), f"{label}.citation", 1000)
+                        elif "citation" in gen:
+                            raise DemoError(f"{label}: citation applies only to public_organization names")
+                    elif any(k in gen for k in ("name_origin", "citation")):
+                        raise DemoError(f"{label}: name_origin and citation require names")
+                    else:
+                        _text(gen.get("prefix"), f"{label}.prefix", 200)
                 elif recipe in ("reference", "lookup", "allocate"):
                     identifier(gen.get("table"), f"{label}.table")
                     if recipe != "allocate":

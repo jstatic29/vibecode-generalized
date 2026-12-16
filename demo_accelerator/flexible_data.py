@@ -107,7 +107,7 @@ def build_blueprint(config):
                         elif kind == "date":
                             value = (start + timedelta(days=number(name, i, cname, span))).isoformat()
                         elif kind == "label":
-                            value = f"{gen['prefix']} {i + 1:03d}"
+                            value = gen["names"][i] if "names" in gen else f"{gen['prefix']} {i + 1:03d}"
                         elif kind == "reference":
                             values = reference_values[cname]
                             offset = (i // gen.get("stride", 1)) % len(values) if gen.get("mode") == "cycle" else number(
